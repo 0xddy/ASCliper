@@ -12,6 +12,11 @@ runtime/
 output/
 dist/
 *.onnx
+# On Windows, the model patterns above also match these source directories.
+!/src/ASCliper.Inference.Onnx/
+!/src/ASCliper.Inference.Onnx/Models/
+!/src/ASCliper.Inference.Onnx/Runtime/
+!/src/ASCliper.Core/Models/
 *.bin
 *.safetensors
 *.wav
