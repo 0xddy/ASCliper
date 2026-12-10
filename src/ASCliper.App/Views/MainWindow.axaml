@@ -1,0 +1,588 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ASCliper.App.ViewModels"
+        xmlns:controls="using:ASCliper.App.Controls"
+        xmlns:pages="using:ASCliper.App.Views.Pages"
+        x:Class="ASCliper.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        x:Name="RootWindow"
+        DragDrop.AllowDrop="True"
+        Background="{StaticResource surface-canvas}"
+        Foreground="{StaticResource text-primary}"
+        Title="ASCliper"
+        Icon="/Assets/ascliper.ico"
+        Width="1360"
+        Height="860"
+        MinWidth="1060"
+        MinHeight="680">
+
+  <DockPanel x:Name="RootDockPanel">
+
+    <!-- ==================== 1. 64px 纯白顶部导航栏（居中胶囊导航） ==================== -->
+    <Border DockPanel.Dock="Top"
+            Height="64"
+            Background="{StaticResource surface-chrome}"
+            BorderBrush="{StaticResource border-default}"
+            BorderThickness="0,0,0,1"
+            Padding="20,0,0,0">
+      <Grid ColumnDefinitions="*,Auto,*">
+
+        <!-- 左侧：渐变品牌图标 + 应用名称（支持拖动窗口） -->
+        <Border Grid.Column="0" Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
+          <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+            <Border Width="32" Height="32" CornerRadius="9"
+                    Background="{StaticResource brand-gradient}"
+                    BoxShadow="{StaticResource shadow-primary}">
+              <controls:AppIcon Width="17" Height="17"
+                                Data="{StaticResource IconBrandWave}"
+                                Foreground="{StaticResource on-accent}"
+                                StrokeThickness="2" />
+            </Border>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+              <TextBlock Text="ASCliper" FontSize="14" FontWeight="Bold" Foreground="{StaticResource text-primary}" />
+              <TextBlock Text="ASMR 场景剪辑" FontSize="10.5" Foreground="{StaticResource text-muted}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- 中部：浅色悬浮胶囊导航（5 页，外槽留足阴影呼吸位） -->
+        <Border Grid.Column="1"
+                Background="{StaticResource surface-nav-well}"
+                BorderBrush="{StaticResource border-subtle}"
+                BorderThickness="1"
+                CornerRadius="999"
+                Padding="5,2"
+                ClipToBounds="False"
+                VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6" ClipToBounds="False">
+            <RadioButton Classes="nav-pill" GroupName="TopMainNav"
+                         IsChecked="{Binding IsWorkspacePage, Mode=OneWay}"
+                         Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Workspace}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconNavCut}" />
+                <TextBlock Text="剪辑" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+
+            <RadioButton Classes="nav-pill" GroupName="TopMainNav"
+                         IsChecked="{Binding IsHistoryPage, Mode=OneWay}"
+                         Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.History}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconNavHistory}" />
+                <TextBlock Text="记录" VerticalAlignment="Center" />
+                <Border IsVisible="{Binding HasHistory}"
+                        Padding="6,1" CornerRadius="999"
+                        Background="#FFEAECEF"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding HistoryItems.Count}"
+                             FontFamily="{StaticResource font-mono}" FontSize="10"
+                             Foreground="{StaticResource text-secondary}" />
+                </Border>
+              </StackPanel>
+            </RadioButton>
+
+            <RadioButton Classes="nav-pill" GroupName="TopMainNav"
+                         IsChecked="{Binding IsEnvironmentPage, Mode=OneWay}"
+                         Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Environment}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconNavModels}" />
+                <TextBlock Text="模型" VerticalAlignment="Center" />
+                <Ellipse Width="6" Height="6" Fill="{StaticResource warning-text}"
+                         IsVisible="{Binding ShowModelsMissingDot}"
+                         VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+
+            <RadioButton Classes="nav-pill" GroupName="TopMainNav"
+                         IsChecked="{Binding IsSettingsPage, Mode=OneWay}"
+                         Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Settings}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconNavSettings}" />
+                <TextBlock Text="设置" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+
+            <RadioButton Classes="nav-pill" GroupName="TopMainNav"
+                         IsChecked="{Binding IsLogsPage, Mode=OneWay}"
+                         Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Logs}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconNavLogs}" />
+                <TextBlock Text="日志" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+          </StackPanel>
+        </Border>
+
+        <!-- 右侧：硬件状态胶囊 + 自绘窗口控制按钮 -->
+        <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
+          <Border Grid.Column="0" Background="Transparent" PointerPressed="OnTitleBarPointerPressed" />
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- 显卡状态胶囊 -->
+            <Button x:Name="GpuStatusBadgeButton"
+                    Height="28" Padding="11,0" Margin="0,0,12,0"
+                    CornerRadius="999"
+                    Background="{StaticResource surface-sunken}"
+                    BorderBrush="{StaticResource border-default}"
+                    BorderThickness="1"
+                    Cursor="Hand"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Environment}"
+                    ToolTip.Tip="{Binding HardwareSummary}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="6" Height="6" Fill="{StaticResource accent}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding SidebarGpuBadge}" FontFamily="{StaticResource font-mono}" FontSize="11.5"
+                           Foreground="{StaticResource text-secondary}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- 自绘窗口控制区：仅在启用无系统标题栏扩展模式（如 Windows）时显示，Linux/macOS 自动隐藏以避免双标题栏与重复按钮 -->
+            <StackPanel x:Name="CustomWindowControlsPanel"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        VerticalAlignment="Center"
+                        Margin="0,0,14,0">
+              <Border Width="1" Height="18"
+                      Background="#FFDCE1EC"
+                      VerticalAlignment="Center"
+                      Margin="0,0,8,0" />
+
+              <Button Classes="caption-btn" Click="OnMinimizeClick" ToolTip.Tip="最小化">
+                <controls:AppIcon Width="12.5" Height="12.5" Data="{StaticResource IconWindowMinimize}" StrokeThickness="1.5" />
+              </Button>
+              <Button x:Name="MaximizeButton" Classes="caption-btn" Click="OnMaximizeClick" ToolTip.Tip="最大化">
+                <controls:AppIcon x:Name="MaximizeIcon" Width="11.5" Height="11.5" Data="{StaticResource IconWindowMaximize}" StrokeThickness="1.45" />
+              </Button>
+              <Button Classes="caption-btn caption-close" Click="OnCloseClick" ToolTip.Tip="关闭">
+                <controls:AppIcon Width="12.5" Height="12.5" Data="{StaticResource IconWindowClose}" StrokeThickness="1.5" />
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <!-- ==================== 2. 100% 全宽模块化页面宿主 ==================== -->
+    <Panel>
+      <pages:WorkspaceView IsVisible="{Binding IsWorkspacePage}" />
+      <pages:HistoryView IsVisible="{Binding IsHistoryPage}" />
+      <pages:ModelsView IsVisible="{Binding IsEnvironmentPage}" />
+      <pages:SettingsView IsVisible="{Binding IsSettingsPage}" />
+      <pages:LogsView IsVisible="{Binding IsLogsPage}" />
+
+      <!-- 收起到后台时的底部精简进度胶囊（左对齐避开右侧操作卡，点击可随时重新展开完整弹窗） -->
+      <Border x:Name="TaskMinimizedBanner"
+              IsVisible="{Binding IsTaskMinimizedBannerVisible}"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Bottom"
+              Margin="28,0,0,22"
+              Padding="14,9"
+              CornerRadius="12"
+              Background="{StaticResource surface-panel}"
+              BorderBrush="{StaticResource accent-line}"
+              BorderThickness="1"
+              BoxShadow="{StaticResource shadow-popup}">
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <Ellipse Width="8" Height="8" Fill="{StaticResource accent}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding TaskCurrentActionText}"
+                     MaxWidth="280"
+                     FontSize="12.5" FontWeight="SemiBold"
+                     Foreground="{StaticResource text-primary}"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ElapsedText}" Classes="mono-meta" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:0}%}"
+                     FontFamily="{StaticResource font-mono}" FontSize="12.5" FontWeight="Bold"
+                     Foreground="{StaticResource accent}" VerticalAlignment="Center" />
+          <Button Content="展开详情" Classes="mb-secondary sm" Height="28" Padding="10,0"
+                  Command="{Binding RestoreTaskProgressModalCommand}" />
+          <Button Content="停止" Classes="mb-danger sm" Height="28" Padding="10,0"
+                  Command="{Binding CancelCurrentJobCommand}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 居中任务执行进度弹窗（完整展示加载模型、实时操作、阶段进度与动态日志） -->
+      <Grid x:Name="TaskProgressDialogOverlay"
+            IsVisible="{Binding IsTaskProgressModalVisible}"
+            Background="#380F172A">
+        <Border Width="536"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{StaticResource surface-panel}"
+                BorderBrush="{StaticResource border-default}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="22,20"
+                BoxShadow="{StaticResource shadow-popup}">
+          <StackPanel Spacing="15">
+            <!-- 顶栏：状态徽章 + 任务标题/文件名 + 实时计时与总百分比 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Grid.Column="0"
+                      Width="38" Height="38" CornerRadius="10"
+                      Background="{StaticResource accent-tint}"
+                      BorderBrush="{StaticResource accent-line}"
+                      BorderThickness="1"
+                      VerticalAlignment="Center">
+                <controls:AppIcon Width="18" Height="18"
+                                  Data="{StaticResource IconNavCut}"
+                                  Foreground="{StaticResource accent}"
+                                  StrokeThickness="1.9" />
+              </Border>
+
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding TaskModalTitle}"
+                           FontSize="15" FontWeight="Bold"
+                           Foreground="{StaticResource text-primary}" />
+                <TextBlock Text="{Binding TaskModalSubtitle}"
+                           FontSize="11.5"
+                           Foreground="{StaticResource text-tertiary}"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Padding="8,4" CornerRadius="8"
+                        Background="{StaticResource surface-sunken}"
+                        BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                  <TextBlock Text="{Binding ElapsedText}"
+                             FontFamily="{StaticResource font-mono}" FontSize="12" FontWeight="Medium"
+                             Foreground="{StaticResource text-secondary}" />
+                </Border>
+                <TextBlock Text="总进度" FontSize="11.5" Margin="4,0,0,0"
+                           Foreground="{StaticResource text-secondary}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:0}%}"
+                           MinWidth="38" TextAlignment="Right"
+                           FontFamily="{StaticResource font-mono}" FontSize="15" FontWeight="Bold"
+                           Foreground="{StaticResource accent}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+            <ProgressBar Classes="mb-bar" Height="6" Value="{Binding ProgressPercent}" />
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding TaskCurrentActionText}"
+                         FontSize="13.5" FontWeight="SemiBold"
+                         Foreground="{StaticResource text-primary}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding TaskCurrentDetailText}" IsVisible="{Binding HasTaskCurrentDetail}"
+                         FontSize="12" LineHeight="18"
+                         Foreground="{StaticResource text-secondary}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- 当前工作的计数和说明只出现在上方，阶段栏只标识位置。 -->
+            <ItemsControl ItemsSource="{Binding TaskSteps}">
+              <ItemsControl.Styles>
+                <Style Selector="TextBlock.step">
+                  <Setter Property="Foreground" Value="{StaticResource text-muted}" />
+                </Style>
+                <Style Selector="TextBlock.step.completed">
+                  <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+                </Style>
+                <Style Selector="TextBlock.step.active">
+                  <Setter Property="Foreground" Value="{StaticResource accent}" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TaskProgressStepItem">
+                  <Grid ColumnDefinitions="16,Auto" ColumnSpacing="5" HorizontalAlignment="Center">
+                    <!-- 已完成：翡翠绿勾选 -->
+                    <Border Grid.Column="0" Width="16" Height="16" CornerRadius="8"
+                            Background="{StaticResource success-soft}"
+                            IsVisible="{Binding IsCompleted}"
+                            VerticalAlignment="Center">
+                      <controls:AppIcon Width="10" Height="10"
+                                        Data="{StaticResource IconCheck}"
+                                        Foreground="{StaticResource success-ink}"
+                                        StrokeThickness="2.4" />
+                    </Border>
+                    <!-- 进行中：靛蓝圆点 -->
+                    <Border Grid.Column="0" Width="16" Height="16" CornerRadius="8"
+                            Background="{StaticResource accent-tint}"
+                            IsVisible="{Binding IsActive}"
+                            VerticalAlignment="Center">
+                      <Ellipse Width="7" Height="7" Fill="{StaticResource accent}" />
+                    </Border>
+                    <!-- 待执行：中性浅圆 -->
+                    <Border Grid.Column="0" Width="16" Height="16" CornerRadius="8"
+                            BorderBrush="{StaticResource border-control}" BorderThickness="1.2"
+                            IsVisible="{Binding IsPending}"
+                            VerticalAlignment="Center" />
+
+                    <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="step"
+                               Classes.active="{Binding IsActive}" Classes.completed="{Binding IsCompleted}"
+                               FontSize="12" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- 实时执行动态（最新 5 条） -->
+            <Border IsVisible="{Binding HasTaskRecentLogs}"
+                    Padding="12,10" CornerRadius="10"
+                    Background="{StaticResource surface-sunken}"
+                    BorderBrush="{StaticResource border-subtle}" BorderThickness="1">
+              <StackPanel Spacing="5">
+                <TextBlock Text="执行动态" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{StaticResource text-tertiary}" />
+                <ItemsControl ItemsSource="{Binding TaskRecentLogs}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="3" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}"
+                                 FontFamily="{StaticResource font-mono}"
+                                 FontSize="11" LineHeight="16"
+                                 Foreground="{StaticResource text-secondary}"
+                                 TextWrapping="Wrap" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <!-- 底部操作栏 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button Content="收起到后台" Classes="mb-link" Height="34" FontSize="12"
+                        Command="{Binding MinimizeTaskProgressModalCommand}" />
+                <Button Content="查看完整日志" Classes="mb-link" Height="34" FontSize="12"
+                        Command="{Binding OpenLogsFromTaskModalCommand}" />
+              </StackPanel>
+
+              <Button Grid.Column="2" Classes="mb-danger sm" Height="34" Padding="14,0"
+                      Command="{Binding CancelCurrentJobCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <controls:AppIcon Width="11" Height="11" Data="{StaticResource IconStop}" IsFilled="True" Foreground="{StaticResource danger-ink}" />
+                  <TextBlock Text="停止当前任务" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- 全局统一风格错误提示弹窗（与 FFmpeg 弹窗完全一致的 Daylight Atelier 居中模态风格） -->
+      <Grid x:Name="GlobalErrorAlertBanner"
+            IsVisible="{Binding HasErrorAlert}"
+            Background="#380F172A">
+        <Border Width="496"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{StaticResource surface-panel}"
+                BorderBrush="{StaticResource border-default}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="22,20"
+                BoxShadow="{StaticResource shadow-popup}">
+          <StackPanel Spacing="15">
+            <!-- 顶栏：柔和玫瑰红图标徽章 + 标题 + 简短分类副标题 + 关闭 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Grid.Column="0"
+                      Width="36" Height="36" CornerRadius="10"
+                      Background="{StaticResource danger-soft}"
+                      BorderBrush="{StaticResource danger-line}"
+                      BorderThickness="1"
+                      VerticalAlignment="Center">
+                <controls:AppIcon Width="17" Height="17"
+                                  Data="{StaticResource IconAlertCircle}"
+                                  Foreground="{StaticResource danger-ink}"
+                                  StrokeThickness="1.9" />
+              </Border>
+
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ErrorAlertTitle}"
+                           FontSize="15" FontWeight="Bold"
+                           Foreground="{StaticResource text-primary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ErrorAlertSubtitle}"
+                           FontSize="11.5"
+                           Foreground="{StaticResource text-tertiary}" />
+              </StackPanel>
+
+              <Button Grid.Column="2"
+                      Classes="mb-icon"
+                      Width="28" Height="28"
+                      VerticalAlignment="Top"
+                      ToolTip.Tip="关闭 (Esc)"
+                      Command="{Binding DismissErrorAlertCommand}">
+                <controls:AppIcon Width="12" Height="12"
+                                  Data="{StaticResource IconClose}"
+                                  Foreground="{StaticResource text-tertiary}"
+                                  StrokeThickness="1.8" />
+              </Button>
+            </Grid>
+
+            <!-- 错误详情框 -->
+            <Border Padding="13,11" CornerRadius="10"
+                    Background="{StaticResource surface-sunken}"
+                    BorderBrush="{StaticResource border-default}" BorderThickness="1">
+              <TextBlock Text="{Binding ErrorAlertMessage}"
+                         FontSize="12.5" LineHeight="19"
+                         Foreground="{StaticResource text-secondary}"
+                         TextWrapping="Wrap"
+                         MaxLines="6"
+                         TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <!-- 建议引导条 + 一键复制错误 -->
+            <Border IsVisible="{Binding HasErrorAlertHint}"
+                    Padding="12,9" CornerRadius="10"
+                    Background="{StaticResource surface-sunken}"
+                    BorderBrush="{StaticResource border-subtle}" BorderThickness="1">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Ellipse Width="6" Height="6" Fill="{StaticResource danger}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ErrorAlertHint}"
+                             FontSize="11.5"
+                             Foreground="{StaticResource text-secondary}"
+                             TextWrapping="Wrap"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Content="复制错误"
+                        Classes="mb-link"
+                        Height="26" Padding="8,0" FontSize="11.5"
+                        Command="{Binding CopyErrorAlertCommand}" />
+              </Grid>
+            </Border>
+
+            <!-- 底部动作栏 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+              <Button Grid.Column="0" Content="查看日志" Classes="mb-link" Height="34" FontSize="12"
+                      Command="{Binding OpenLogsFromAlertCommand}" />
+
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Content="稍后" Classes="mb-secondary sm" Height="34" Padding="14,0"
+                        IsVisible="{Binding ErrorAlertSuggestModelsPage}"
+                        Command="{Binding DismissErrorAlertCommand}" />
+                <Button Content="前往模型页" Classes="mb-primary sm" Height="34" Padding="16,0"
+                        IsVisible="{Binding ErrorAlertSuggestModelsPage}"
+                        Command="{Binding OpenModelsFromAlertCommand}" />
+                <Button Content="知道了" Classes="mb-primary sm" Height="34" Padding="18,0"
+                        IsVisible="{Binding !ErrorAlertSuggestModelsPage}"
+                        Command="{Binding DismissErrorAlertCommand}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- 统一风格 FFmpeg 缺失弹窗（与 Daylight Atelier 卡片完全一致，支持代理直下与实时进度） -->
+      <Grid x:Name="FfmpegMissingDialogOverlay"
+            IsVisible="{Binding IsFfmpegPromptOpen}"
+            Background="#380F172A">
+        <Border Width="468"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{StaticResource surface-panel}"
+                BorderBrush="{StaticResource border-default}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="22,20"
+                BoxShadow="{StaticResource shadow-popup}">
+          <StackPanel Spacing="16">
+            <!-- 顶栏：图标徽章 + 标题 + 平台包规格 + 关闭 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Grid.Column="0"
+                      Width="36" Height="36" CornerRadius="10"
+                      Background="{StaticResource accent-tint}"
+                      BorderBrush="{StaticResource accent-line}"
+                      BorderThickness="1"
+                      VerticalAlignment="Center">
+                <controls:AppIcon Width="17" Height="17"
+                                  Data="{StaticResource IconDownload}"
+                                  Foreground="{StaticResource accent}"
+                                  StrokeThickness="1.9" />
+              </Border>
+
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="缺少 FFmpeg 音视频组件"
+                           FontSize="15" FontWeight="Bold"
+                           Foreground="{StaticResource text-primary}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding FfmpegPlatformLabel}"
+                             FontSize="11.5" Foreground="{StaticResource text-tertiary}" />
+                  <TextBlock Text="{Binding FfmpegApproxSizeText}"
+                             Classes="mono-meta" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+
+              <Button Grid.Column="2"
+                      Classes="mb-icon"
+                      Width="28" Height="28"
+                      VerticalAlignment="Top"
+                      ToolTip.Tip="关闭 (Esc)"
+                      Command="{Binding CloseFfmpegPromptCommand}">
+                <controls:AppIcon Width="12" Height="12"
+                                  Data="{StaticResource IconClose}"
+                                  Foreground="{StaticResource text-tertiary}"
+                                  StrokeThickness="1.8" />
+              </Button>
+            </Grid>
+
+            <!-- 简洁说明 -->
+            <TextBlock Text="{Binding FfmpegPromptMessage}"
+                       Margin="2,0"
+                       FontSize="13" LineHeight="20"
+                       Foreground="{StaticResource text-secondary}"
+                       TextWrapping="Wrap" />
+
+            <!-- 实时下载与解压进度 -->
+            <StackPanel Spacing="7" IsVisible="{Binding IsDownloadingFfmpeg}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Grid.Column="0" Text="{Binding FfmpegDownloadDetailText}"
+                           FontSize="12" Foreground="{StaticResource text-secondary}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding FfmpegDownloadProgress, StringFormat={}{0:0}%}"
+                           FontFamily="{StaticResource font-mono}" FontSize="12" FontWeight="Bold"
+                           Foreground="{StaticResource accent}" VerticalAlignment="Center" />
+              </Grid>
+              <ProgressBar Classes="mb-bar" Value="{Binding FfmpegDownloadProgress}" />
+            </StackPanel>
+
+            <!-- 内联下载错误提示 -->
+            <Border IsVisible="{Binding HasFfmpegPromptError}"
+                    Padding="12,10" CornerRadius="10"
+                    Background="{StaticResource danger-bg}"
+                    BorderBrush="{StaticResource danger-line}" BorderThickness="1">
+              <TextBlock Text="{Binding FfmpegPromptError}"
+                         FontSize="12" LineHeight="18"
+                         Foreground="{StaticResource danger-ink}"
+                         TextWrapping="Wrap" />
+            </Border>
+
+            <!-- 底部动作栏 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+              <Button Grid.Column="0" Content="查看日志" Classes="mb-link" Height="34" FontSize="12"
+                      Command="{Binding OpenLogsFromFfmpegPromptCommand}" />
+
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Content="停止下载" Classes="mb-danger sm" Height="34" Padding="14,0"
+                        IsVisible="{Binding IsDownloadingFfmpeg}"
+                        Command="{Binding CancelModelDownloadCommand}" />
+                <Button Content="稍后" Classes="mb-secondary sm" Height="34" Padding="14,0"
+                        IsVisible="{Binding !IsDownloadingFfmpeg}"
+                        Command="{Binding CloseFfmpegPromptCommand}" />
+                <Button x:Name="FfmpegPromptDownloadButton"
+                        Classes="mb-primary sm" Height="34" Padding="16,0"
+                        IsEnabled="{Binding CanDownloadFfmpeg}"
+                        Command="{Binding DownloadFfmpegCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconDownload}" />
+                    <TextBlock Text="{Binding FfmpegPromptPrimaryButtonText}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Panel>
+
+  </DockPanel>
+</Window>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ASCliper.Media</RootNamespace>
+    <AssemblyName>ASCliper.Media</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ASCliper.Core\ASCliper.Core.csproj" />
+    <ProjectReference Include="..\ASCliper.Dsp\ASCliper.Dsp.csproj" />
+    <PackageReference Include="FFmpeg.AutoGen" />
+  </ItemGroup>
+</Project>

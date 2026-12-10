@@ -1,0 +1,259 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ASCliper.App.ViewModels"
+             xmlns:cat="using:ASCliper.Inference.Catalog"
+             xmlns:controls="using:ASCliper.App.Controls"
+             x:Class="ASCliper.App.Views.Pages.ModelsView"
+             x:DataType="vm:MainWindowViewModel"
+             x:Name="ModelsPageRoot">
+
+  <DockPanel Background="{StaticResource surface-canvas}">
+
+    <!-- 吸顶页头与快捷操作 -->
+    <Border DockPanel.Dock="Top"
+            Background="{StaticResource surface-canvas}"
+            BorderBrush="{StaticResource border-default}"
+            BorderThickness="0,0,0,1"
+            Padding="24,18,24,14">
+      <Grid MaxWidth="960" HorizontalAlignment="Stretch" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Column="0" Spacing="3">
+          <TextBlock Text="模型与硬件加速" Classes="title-page" />
+          <TextBlock Text="管理本地离线识别模型与本机显卡加速通道" Classes="caption" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="一键补齐缺失模型" Classes="mb-primary sm"
+                  IsEnabled="{Binding !IsDownloadingModels}"
+                  Command="{Binding DownloadRequiredModelsCommand}" />
+          <Button Content="暂停下载" Classes="mb-danger sm"
+                  IsVisible="{Binding IsDownloadingModels}"
+                  Command="{Binding CancelModelDownloadCommand}" />
+          <Button Content="重新检测" Classes="mb-secondary sm"
+                  Command="{Binding RefreshEnvironmentCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <Border Padding="24,20,24,44">
+        <StackPanel MaxWidth="960" HorizontalAlignment="Stretch" Spacing="20">
+
+          <!-- 3 列硬件加速状态卡 -->
+          <ItemsControl ItemsSource="{Binding HardwareCards}" Margin="-6,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="3" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:HardwareMetricCard">
+                <controls:SurfaceCard Margin="6,0" CardCornerRadius="12" ContentPadding="16">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                 Foreground="{StaticResource text-primary}" VerticalAlignment="Center" />
+                      <controls:StatusBadge Grid.Column="1" Text="{Binding StatusBadge}" Tone="Accent" IsVisible="{Binding IsAvailable}" />
+                      <controls:StatusBadge Grid.Column="1" Text="{Binding StatusBadge}" Tone="Neutral" IsVisible="{Binding !IsAvailable}" />
+                    </Grid>
+                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{StaticResource text-tertiary}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </controls:SurfaceCard>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- 存储目录与下载线路 -->
+          <controls:SurfaceCard CardCornerRadius="14" ContentPadding="0">
+            <StackPanel>
+              <controls:SettingRow Title="模型存储目录"
+                                   Description="支持断点续传、完整性校验与复用已有 AST 权重"
+                                   IsFirst="True">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBox Width="260" Text="{Binding ModelsDirectory}" ToolTip.Tip="{Binding ResolvedModelsDirectory}"
+                           FontFamily="{StaticResource font-mono}" FontSize="11.5" />
+                  <Button x:Name="ModelsDirMoreButton"
+                          Classes="mb-secondary sm"
+                          Width="32" Height="32" Padding="0"
+                          ToolTip.Tip="更多目录操作">
+                    <controls:AppIcon Width="15" Height="15"
+                                      Data="{StaticResource IconMoreHorizontal}"
+                                      Foreground="{StaticResource text-secondary}"
+                                      StrokeThickness="2.4" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight"
+                              FlyoutPresenterTheme="{StaticResource CleanMenuFlyoutPresenter}">
+                        <Border Margin="8,4,8,12"
+                                MinWidth="178"
+                                Background="{StaticResource surface-panel}"
+                                BorderBrush="{StaticResource border-popup}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource radius-popup-corner}"
+                                Padding="5"
+                                BoxShadow="{StaticResource shadow-popup}">
+                          <StackPanel Spacing="2">
+                            <Button Classes="menu-item-btn"
+                                    Click="OnMoreMenuItemClick"
+                                    Command="{Binding PickModelsDirectoryCommand}">
+                              <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconFolder}" Foreground="{StaticResource text-tertiary}" />
+                                <TextBlock Text="更改模型目录…" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                            <Button Classes="menu-item-btn"
+                                    Click="OnMoreMenuItemClick"
+                                    Command="{Binding OpenModelsDirectoryCommand}">
+                              <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconExternalLink}" Foreground="{StaticResource text-tertiary}" />
+                                <TextBlock Text="打开所在目录" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                            <Border Height="1" Background="{StaticResource border-divider}" Margin="6,3" />
+                            <Button Classes="menu-item-btn menu-accent"
+                                    IsEnabled="{Binding !IsDownloadingModels}"
+                                    Click="OnMoreMenuItemClick"
+                                    Command="{Binding ImportAstModelCommand}">
+                              <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconUpload}" Foreground="{StaticResource accent}" />
+                                <TextBlock Text="导入已有 AST 模型" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </StackPanel>
+              </controls:SettingRow>
+
+              <controls:SettingRow Title="下载线路"
+                                   Description="国内网络建议选择镜像加速线路">
+                <Border Classes="seg-track">
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="2">
+                    <RadioButton Grid.Column="0" Classes="seg-item" GroupName="MirrorSeg" Content="国际官方源"
+                                 IsChecked="{Binding IsMirrorOfficial, Mode=OneWay}"
+                                 Command="{Binding SetDownloadMirrorCommand}" CommandParameter="{x:Static cat:ModelDownloadMirror.OfficialHuggingFace}" />
+                    <RadioButton Grid.Column="1" Classes="seg-item" GroupName="MirrorSeg" Content="国内加速镜像"
+                                 IsChecked="{Binding IsMirrorCn, Mode=OneWay}"
+                                 Command="{Binding SetDownloadMirrorCommand}" CommandParameter="{x:Static cat:ModelDownloadMirror.HfMirrorCn}" />
+                  </Grid>
+                </Border>
+              </controls:SettingRow>
+            </StackPanel>
+          </controls:SurfaceCard>
+
+          <!-- 音视频核心运行时（跨平台自动下载 FFmpeg，继承代理设置） -->
+          <controls:SurfaceCard Title="音视频核心运行时"
+                                Subtitle="自动识别当前系统架构并沿用「设置」中的代理配置"
+                                CardCornerRadius="14"
+                                ContentPadding="0">
+            <Border Padding="16,14"
+                    Background="Transparent"
+                    ToolTip.Tip="{Binding FfmpegPathToolTip}">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="5">
+                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding FfmpegPlatformLabel}" FontSize="12.5" FontWeight="SemiBold"
+                             Foreground="{StaticResource text-primary}" VerticalAlignment="Center" />
+                  <controls:StatusBadge Text="必需" Tone="Accent" />
+                  <controls:StatusBadge Text="{Binding FfmpegReadyBadge}" Tone="Warning" IsVisible="{Binding !IsFfmpegReady}" />
+                  <TextBlock Text="{Binding FfmpegApproxSizeText}" Classes="mono-meta" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- 已就绪：柔和翡翠绿状态标签（鼠标悬浮整行显示本地路径，不再展示灰色禁用按钮） -->
+                <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                        IsVisible="{Binding IsFfmpegReady}"
+                        Padding="10,5" CornerRadius="8"
+                        Background="{StaticResource success-soft}"
+                        VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconCheck}"
+                                      Foreground="{StaticResource success-ink}" StrokeThickness="2.2" />
+                    <TextBlock Text="已就绪" FontSize="11.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource success-ink}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+
+                <Button x:Name="ModelsPageDownloadFfmpegButton"
+                        Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                        IsVisible="{Binding !IsFfmpegReady}"
+                        Classes="mb-secondary sm"
+                        Content="{Binding FfmpegActionButtonText}"
+                        IsEnabled="{Binding CanDownloadFfmpeg}"
+                        VerticalAlignment="Center"
+                        Command="{Binding DownloadFfmpegCommand}" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0"
+                           Text="{Binding FfmpegStatusText}"
+                           Classes="caption" TextWrapping="Wrap" />
+
+                <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Spacing="5" Margin="0,4,0,0"
+                            IsVisible="{Binding IsDownloadingFfmpeg}">
+                  <ProgressBar Classes="mb-bar" Value="{Binding FfmpegDownloadProgress}" />
+                  <TextBlock Text="{Binding FfmpegDownloadDetailText}" Classes="caption" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </controls:SurfaceCard>
+
+          <!-- 离线 AI 模型清单 -->
+          <controls:SurfaceCard Title="离线模型清单"
+                                CardCornerRadius="14"
+                                ContentPadding="0">
+            <ItemsControl ItemsSource="{Binding ModelAssets}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ModelAssetRowViewModel">
+                  <Border Padding="16,14"
+                          Background="Transparent"
+                          BorderBrush="{StaticResource border-divider}" BorderThickness="0,1,0,0"
+                          ToolTip.Tip="{Binding InstallPathToolTip}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="5">
+                      <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource text-primary}" VerticalAlignment="Center" />
+                        <controls:StatusBadge Text="必需" Tone="Accent" IsVisible="{Binding IsRequired}" />
+                        <controls:StatusBadge Text="可选" Tone="Neutral" IsVisible="{Binding !IsRequired}" />
+                        <controls:StatusBadge Text="{Binding ReadyStateBadge}" Tone="Warning" IsVisible="{Binding !IsReady}" />
+                        <TextBlock Text="{Binding ApproxSizeText}" Classes="mono-meta" VerticalAlignment="Center" />
+                      </StackPanel>
+
+                      <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                              IsVisible="{Binding IsReady}"
+                              Padding="10,5" CornerRadius="8"
+                              Background="{StaticResource success-soft}"
+                              VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                          <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconCheck}"
+                                            Foreground="{StaticResource success-ink}" StrokeThickness="2.2" />
+                          <TextBlock Text="已就绪" FontSize="11.5" FontWeight="SemiBold"
+                                     Foreground="{StaticResource success-ink}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+
+                      <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                              IsVisible="{Binding !IsReady}"
+                              Classes="mb-secondary sm"
+                              Content="{Binding ActionButtonText}"
+                              IsEnabled="{Binding CanDownload}"
+                              VerticalAlignment="Center"
+                              Command="{Binding #ModelsPageRoot.((vm:MainWindowViewModel)DataContext).DownloadModelCommand}"
+                              CommandParameter="{Binding}" />
+
+                      <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap" />
+
+                      <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Spacing="4">
+                        <ProgressBar Classes="mb-bar" Value="{Binding DownloadProgress}" IsVisible="{Binding IsDownloading}" />
+                        <TextBlock Text="{Binding ManualInstallHint}" Classes="caption" TextWrapping="Wrap"
+                                   IsVisible="{Binding ManualInstallHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:SurfaceCard>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ASCliper.Core/ASCliper.Core.csproj" />
+    <Project Path="src/ASCliper.Dsp/ASCliper.Dsp.csproj" />
+    <Project Path="src/ASCliper.Media/ASCliper.Media.csproj" />
+    <Project Path="src/ASCliper.Inference/ASCliper.Inference.csproj" />
+    <Project Path="src/ASCliper.Inference.Whisper/ASCliper.Inference.Whisper.csproj" />
+    <Project Path="src/ASCliper.Inference.Onnx/ASCliper.Inference.Onnx.csproj" />
+    <Project Path="src/ASCliper.Worker/ASCliper.Worker.csproj" />
+    <Project Path="src/ASCliper.Cli/ASCliper.Cli.csproj" />
+    <Project Path="src/ASCliper.App/ASCliper.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ASCliper.Core.Tests/ASCliper.Core.Tests.csproj" />
+    <Project Path="tests/ASCliper.Dsp.Tests/ASCliper.Dsp.Tests.csproj" />
+    <Project Path="tests/ASCliper.Media.Tests/ASCliper.Media.Tests.csproj" />
+    <Project Path="tests/ASCliper.Inference.Tests/ASCliper.Inference.Tests.csproj" />
+    <Project Path="tests/ASCliper.App.Tests/ASCliper.App.Tests.csproj" />
+  </Folder>
+</Solution>

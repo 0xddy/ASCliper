@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ASCliper.Core\ASCliper.Core.csproj" />
+    <ProjectReference Include="..\..\src\ASCliper.Inference\ASCliper.Inference.csproj" />
+    <ProjectReference Include="..\..\src\ASCliper.Inference.Onnx\ASCliper.Inference.Onnx.csproj" />
+    <ProjectReference Include="..\..\src\ASCliper.Inference.Whisper\ASCliper.Inference.Whisper.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>

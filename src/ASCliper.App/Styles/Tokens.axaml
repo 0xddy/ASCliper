@@ -1,0 +1,129 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- 方案 B「晨雾工坊 · Daylight Atelier」清透纯白 + 靛紫主题视觉令牌 -->
+
+  <!-- 四级中性表面 -->
+  <Color x:Key="surface-chrome-color">#FFFFFFFF</Color>
+  <SolidColorBrush x:Key="surface-chrome" Color="#FFFFFFFF" />
+  <Color x:Key="surface-canvas-color">#FFF8F9FB</Color>
+  <SolidColorBrush x:Key="surface-canvas" Color="#FFF8F9FB" />
+  <Color x:Key="surface-panel-color">#FFFFFFFF</Color>
+  <SolidColorBrush x:Key="surface-panel" Color="#FFFFFFFF" />
+  <Color x:Key="surface-sunken-color">#FFFAFBFD</Color>
+  <SolidColorBrush x:Key="surface-sunken" Color="#FFFAFBFD" />
+  <SolidColorBrush x:Key="surface-well" Color="#FFF3F4F8" />
+  <SolidColorBrush x:Key="surface-nav-well" Color="#FFF5F6FA" />
+
+  <!-- 悬停底色 -->
+  <SolidColorBrush x:Key="fill-hover" Color="#FFF5F6FA" />
+  <SolidColorBrush x:Key="fill-hover-strong" Color="#FFECEEF4" />
+  <SolidColorBrush x:Key="fill-dropdown-hover" Color="#FFF3F5FA" />
+
+  <!-- 1px 结构描边 -->
+  <SolidColorBrush x:Key="border-default" Color="#FFEAECF2" />
+  <SolidColorBrush x:Key="border-subtle" Color="#FFECEEF4" />
+  <SolidColorBrush x:Key="border-divider" Color="#FFF1F3F7" />
+  <SolidColorBrush x:Key="border-control" Color="#FFDFE3EC" />
+  <SolidColorBrush x:Key="border-strong" Color="#FFC7D2FE" />
+  <SolidColorBrush x:Key="border-popup" Color="#FFE2E6EF" />
+
+  <!-- 文字对比阶梯 -->
+  <SolidColorBrush x:Key="text-primary" Color="#FF111827" />
+  <SolidColorBrush x:Key="text-secondary" Color="#FF374151" />
+  <SolidColorBrush x:Key="text-tertiary" Color="#FF6B7280" />
+  <SolidColorBrush x:Key="text-muted" Color="#FF9CA3AF" />
+  <SolidColorBrush x:Key="text-hint" Color="#FF94A3B8" />
+
+  <!-- 品牌靛紫主色 -->
+  <SolidColorBrush x:Key="accent" Color="#FF4F46E5" />
+  <SolidColorBrush x:Key="accent-hover" Color="#FF4338CA" />
+  <SolidColorBrush x:Key="accent-ink" Color="#FF4F46E5" />
+  <SolidColorBrush x:Key="accent-tint" Color="#FFEEF2FF" />
+  <SolidColorBrush x:Key="accent-tint-hover" Color="#FFE0E7FF" />
+  <SolidColorBrush x:Key="accent-line" Color="#FFC7D2FE" />
+  <SolidColorBrush x:Key="accent-line-soft" Color="#FFDCE3FE" />
+  <SolidColorBrush x:Key="on-accent" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="focus-ring" Color="#FF4F46E5" />
+
+  <!-- 品牌与主按钮渐变 -->
+  <LinearGradientBrush x:Key="brand-gradient" StartPoint="0%,0%" EndPoint="100%,100%">
+    <GradientStop Color="#FF4F46E5" Offset="0" />
+    <GradientStop Color="#FF7C3AED" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="primary-btn-gradient" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#FF544CEB" Offset="0" />
+    <GradientStop Color="#FF4338CA" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="primary-btn-gradient-hover" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#FF6366F1" Offset="0" />
+    <GradientStop Color="#FF4F46E5" Offset="1" />
+  </LinearGradientBrush>
+
+  <!-- 克制状态语义色 -->
+  <SolidColorBrush x:Key="success" Color="#FF10B981" />
+  <SolidColorBrush x:Key="success-ink" Color="#FF047857" />
+  <SolidColorBrush x:Key="success-soft" Color="#FFECFDF5" />
+
+  <SolidColorBrush x:Key="warning-ink" Color="#FFB45309" />
+  <SolidColorBrush x:Key="warning-text" Color="#FFD97706" />
+  <SolidColorBrush x:Key="warning-soft" Color="#FFFEF3C7" />
+  <SolidColorBrush x:Key="warning-line" Color="#FFFDE68A" />
+  <SolidColorBrush x:Key="warning-bg" Color="#FFFFFBEB" />
+
+  <SolidColorBrush x:Key="danger" Color="#FFE11D48" />
+  <SolidColorBrush x:Key="danger-ink" Color="#FFBE123C" />
+  <SolidColorBrush x:Key="danger-soft" Color="#FFFFE4E6" />
+  <SolidColorBrush x:Key="danger-line" Color="#FFFECDD3" />
+  <SolidColorBrush x:Key="danger-bg" Color="#FFFFF1F2" />
+  <SolidColorBrush x:Key="danger-caption" Color="#FFE11D48" />
+  <SolidColorBrush x:Key="on-danger" Color="#FFFFFFFF" />
+
+  <!-- 字体 -->
+  <FontFamily x:Key="font-sans">Segoe UI Variable, Microsoft YaHei UI, Segoe UI, sans-serif</FontFamily>
+  <FontFamily x:Key="font-mono">Cascadia Code, Consolas, monospace</FontFamily>
+
+  <x:Double x:Key="title-page-size">16</x:Double>
+  <x:Double x:Key="title-panel-size">13.5</x:Double>
+  <x:Double x:Key="body-size">12.5</x:Double>
+  <x:Double x:Key="control-size">12</x:Double>
+  <x:Double x:Key="label-size">11.5</x:Double>
+  <x:Double x:Key="caption-size">11.5</x:Double>
+  <x:Double x:Key="rail-size">11</x:Double>
+  <x:Double x:Key="chip-size">11</x:Double>
+  <x:Double x:Key="button-primary-size">13</x:Double>
+  <x:Double x:Key="timecode-size">12</x:Double>
+  <x:Double x:Key="mono-value-size">12</x:Double>
+  <x:Double x:Key="code-size">11.5</x:Double>
+  <x:Double x:Key="mono-meta-size">11</x:Double>
+
+  <!-- 圆角 -->
+  <CornerRadius x:Key="radius-xs-corner">4</CornerRadius>
+  <CornerRadius x:Key="radius-chip-corner">6</CornerRadius>
+  <CornerRadius x:Key="radius-seg-item-corner">6</CornerRadius>
+  <CornerRadius x:Key="radius-sm-corner">7</CornerRadius>
+  <CornerRadius x:Key="radius-seg-corner">8</CornerRadius>
+  <CornerRadius x:Key="radius-md-corner">8</CornerRadius>
+  <CornerRadius x:Key="radius-lg-corner">12</CornerRadius>
+  <CornerRadius x:Key="radius-xl-corner">16</CornerRadius>
+  <CornerRadius x:Key="radius-popup-corner">11</CornerRadius>
+  <CornerRadius x:Key="radius-full-corner">999</CornerRadius>
+
+  <!-- 阴影 -->
+  <BoxShadows x:Key="shadow-card">0 1 2 #080F172A, 0 4 12 #050F172A</BoxShadows>
+  <BoxShadows x:Key="shadow-hero">0 1 2 #080F172A, 0 6 20 #0A0F172A</BoxShadows>
+  <BoxShadows x:Key="shadow-xs">0 1 2 #0A0F172A</BoxShadows>
+  <BoxShadows x:Key="shadow-seg">0 1 3 #120F172A, 0 1 2 #080F172A</BoxShadows>
+  <BoxShadows x:Key="shadow-primary">0 2 8 #384F46E5</BoxShadows>
+  <BoxShadows x:Key="shadow-popup">0 12 30 #1F0F172A, 0 4 10 #0D0F172A</BoxShadows>
+  <BoxShadows x:Key="shadow-focus-accent">inset 0 0 0 1.5 #244F46E5</BoxShadows>
+
+  <!-- 骨架与控件尺寸 -->
+  <x:Double x:Key="titlebar-h">64</x:Double>
+  <x:Double x:Key="control-lg">38</x:Double>
+  <x:Double x:Key="control">32</x:Double>
+  <x:Double x:Key="control-sm">28</x:Double>
+  <x:Double x:Key="control-xs">26</x:Double>
+  <x:Double x:Key="opacity-disabled">0.42</x:Double>
+
+</ResourceDictionary>

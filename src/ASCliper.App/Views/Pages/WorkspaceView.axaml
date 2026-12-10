@@ -1,0 +1,1007 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ASCliper.App.ViewModels"
+             xmlns:cfg="using:ASCliper.Core.Configuration"
+             xmlns:controls="using:ASCliper.App.Controls"
+             xmlns:conv="using:ASCliper.App.Converters"
+             x:Class="ASCliper.App.Views.Pages.WorkspaceView"
+             x:DataType="vm:MainWindowViewModel"
+             x:Name="WorkspacePageRoot">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="EnumDisplayItemTemplate" x:DataType="x:Object">
+      <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Panel Background="{StaticResource surface-canvas}">
+
+    <!-- ==================== STATE A：空导入态（克制细腻点阵纹理画布 + 居中纯白 Bento 卡） ==================== -->
+    <Panel IsVisible="{Binding IsEmptyWorkspaceState}"
+           Background="{StaticResource surface-canvas}"
+           ClipToBounds="True">
+
+      <!-- 极轻中性点阵纸感纹理（中心柔和显现，边缘自然消隐，与全站浅灰白画布风格一致） -->
+      <Border IsHitTestVisible="False">
+        <Border.Background>
+          <DrawingBrush TileMode="Tile"
+                        Stretch="None"
+                        AlignmentX="Left"
+                        AlignmentY="Top"
+                        SourceRect="0,0,22,22"
+                        DestinationRect="0,0,22,22">
+            <DrawingBrush.Drawing>
+              <GeometryDrawing Brush="#6E94A3B8">
+                <GeometryDrawing.Geometry>
+                  <EllipseGeometry Center="11,11" RadiusX="1.1" RadiusY="1.1" />
+                </GeometryDrawing.Geometry>
+              </GeometryDrawing>
+            </DrawingBrush.Drawing>
+          </DrawingBrush>
+        </Border.Background>
+        <Border.OpacityMask>
+          <RadialGradientBrush Center="50%,50%" GradientOrigin="50%,50%" RadiusX="68%" RadiusY="74%">
+            <GradientStop Color="#FF000000" Offset="0" />
+            <GradientStop Color="#A6000000" Offset="0.62" />
+            <GradientStop Color="#26000000" Offset="1" />
+          </RadialGradientBrush>
+        </Border.OpacityMask>
+      </Border>
+
+      <!-- 前景：居中纯白 Bento 卡与轻量化三步提示 -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled">
+        <Border Padding="24">
+          <Grid MinHeight="520">
+            <StackPanel MaxWidth="700"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center"
+                        Spacing="16">
+
+              <Border CornerRadius="16" BoxShadow="{StaticResource shadow-hero}">
+                <controls:SurfaceCard HorizontalAlignment="Stretch"
+                                      CardCornerRadius="16"
+                                      CardBorderBrush="{StaticResource border-default}"
+                                      ContentPadding="36">
+                  <StackPanel Spacing="22" HorizontalAlignment="Center">
+                    <Border Width="56" Height="56" CornerRadius="16"
+                            Background="{StaticResource accent-tint}"
+                            BorderBrush="{StaticResource accent-line-soft}"
+                            BorderThickness="1"
+                            HorizontalAlignment="Center">
+                      <controls:AppIcon Width="24" Height="24"
+                                        Data="{StaticResource IconUpload}"
+                                        Foreground="{StaticResource accent}"
+                                        StrokeThickness="1.7" />
+                    </Border>
+
+                    <StackPanel Spacing="6" HorizontalAlignment="Center" MaxWidth="540">
+                      <TextBlock Text="拖入音视频开始剪辑"
+                                 FontSize="18" FontWeight="Bold"
+                                 Foreground="{StaticResource text-primary}"
+                                 HorizontalAlignment="Center" />
+                      <TextBlock Text="自动识别 ASMR 触发音、杂谈与干扰，一次分析即可试听、筛选与多次导出"
+                                 FontSize="12.5"
+                                 Foreground="{StaticResource text-tertiary}"
+                                 TextWrapping="Wrap"
+                                 TextAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- 拖放热区（固定高度 + 纯 Opacity 过渡，拖拽悬停时零布局重排、零抖动） -->
+                    <Panel x:Name="MediaDropzonePanel"
+                           Classes.drag-over="{Binding IsDragOver}"
+                           Cursor="Hand"
+                           PointerPressed="OnDropzonePointerPressed">
+                      <Panel.Styles>
+                        <Style Selector="Panel#MediaDropzonePanel > Rectangle.drop-active-bg">
+                          <Setter Property="Opacity" Value="0" />
+                        </Style>
+                        <Style Selector="Panel#MediaDropzonePanel.drag-over > Rectangle.drop-active-bg">
+                          <Setter Property="Opacity" Value="1" />
+                        </Style>
+                        <Style Selector="Panel#MediaDropzonePanel TextBlock.drop-hint-idle">
+                          <Setter Property="Opacity" Value="1" />
+                        </Style>
+                        <Style Selector="Panel#MediaDropzonePanel.drag-over TextBlock.drop-hint-idle">
+                          <Setter Property="Opacity" Value="0" />
+                        </Style>
+                        <Style Selector="Panel#MediaDropzonePanel TextBlock.drop-hint-active">
+                          <Setter Property="Opacity" Value="0" />
+                        </Style>
+                        <Style Selector="Panel#MediaDropzonePanel.drag-over TextBlock.drop-hint-active">
+                          <Setter Property="Opacity" Value="1" />
+                        </Style>
+                      </Panel.Styles>
+
+                      <Rectangle Fill="{StaticResource surface-sunken}"
+                                 Stroke="#FFD3D8E6"
+                                 StrokeThickness="1.2"
+                                 StrokeDashArray="5,4"
+                                 RadiusX="12" RadiusY="12" />
+                      <Rectangle Classes="drop-active-bg"
+                                 Fill="{StaticResource accent-tint}"
+                                 Stroke="{StaticResource accent}"
+                                 StrokeThickness="1.5"
+                                 StrokeDashArray="5,4"
+                                 RadiusX="12" RadiusY="12"
+                                 IsHitTestVisible="False">
+                        <Rectangle.Transitions>
+                          <Transitions>
+                            <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                          </Transitions>
+                        </Rectangle.Transitions>
+                      </Rectangle>
+
+                      <StackPanel Margin="28,22,28,20" Spacing="14" HorizontalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                          <controls:StatusBadge Text="MP4 / MKV / MOV" IsMonospace="True" />
+                          <controls:StatusBadge Text="FLAC / WAV / M4A / MP3" IsMonospace="True" />
+                          <controls:StatusBadge Text="全程本地离线" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                          <Button Classes="mb-primary sm" Height="36" Padding="18,0"
+                                  Command="{Binding PickInputMediaCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <controls:AppIcon Width="14" Height="14" Data="{StaticResource IconFolder}" />
+                              <TextBlock Text="选择音视频文件" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Button>
+                        </StackPanel>
+
+                        <Panel Height="18" IsHitTestVisible="False">
+                          <TextBlock Classes="drop-hint-idle"
+                                     Text="支持拖拽到窗口任意位置 · 或按 Ctrl+O 导入"
+                                     FontSize="11.5"
+                                     Foreground="{StaticResource text-muted}"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                          <TextBlock Classes="drop-hint-active"
+                                     Text="松开鼠标即可导入"
+                                     FontSize="12" FontWeight="SemiBold"
+                                     Foreground="{StaticResource accent-ink}"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                        </Panel>
+                      </StackPanel>
+                    </Panel>
+                  </StackPanel>
+                </controls:SurfaceCard>
+              </Border>
+
+              <!-- 底部三步轻提示 -->
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                <Border Padding="11,5" CornerRadius="999"
+                        Background="{StaticResource surface-panel}"
+                        BorderBrush="{StaticResource border-default}"
+                        BorderThickness="1">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="01" FontFamily="{StaticResource font-mono}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource text-muted}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding EmptyStep1Text}" FontSize="11.5" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Text="→" FontSize="11" Foreground="{StaticResource text-hint}" VerticalAlignment="Center" />
+
+                <Border Padding="11,5" CornerRadius="999"
+                        Background="{StaticResource surface-panel}"
+                        BorderBrush="{StaticResource border-default}"
+                        BorderThickness="1">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="02" FontFamily="{StaticResource font-mono}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource text-muted}" VerticalAlignment="Center" />
+                    <TextBlock Text="波形试听与自由筛选" FontSize="11.5" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Text="→" FontSize="11" Foreground="{StaticResource text-hint}" VerticalAlignment="Center" />
+
+                <Border Padding="11,5" CornerRadius="999"
+                        Background="{StaticResource surface-panel}"
+                        BorderBrush="{StaticResource border-default}"
+                        BorderThickness="1">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="03" FontFamily="{StaticResource font-mono}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource text-muted}" VerticalAlignment="Center" />
+                    <TextBlock Text="无损快切 · 多次导出" FontSize="11.5" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+            </StackPanel>
+          </Grid>
+        </Border>
+      </ScrollViewer>
+    </Panel>
+
+    <!-- ==================== STATE B：已导入未分析态（引导式双栏 Bento） ==================== -->
+    <ScrollViewer IsVisible="{Binding IsLoadedPreAnalysisState}"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <Border Padding="24,24,24,40">
+        <Grid MaxWidth="1040" HorizontalAlignment="Stretch"
+              ColumnDefinitions="*,390" ColumnSpacing="20">
+
+        <!-- 左侧：素材信息卡 + 21 类识别范围 -->
+        <StackPanel Grid.Column="0" Spacing="16">
+          <controls:SurfaceCard CardCornerRadius="16" ContentPadding="18">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+              <Border Grid.Column="0" Width="44" Height="44" CornerRadius="12"
+                      Background="{StaticResource accent-tint}"
+                      BorderBrush="{StaticResource accent-line-soft}"
+                      BorderThickness="1">
+                <controls:AppIcon Width="20" Height="20"
+                                  Data="{StaticResource IconVideo}"
+                                  Foreground="{StaticResource accent}" />
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding InputFileName}" FontSize="14" FontWeight="Bold"
+                             Foreground="{StaticResource text-primary}"
+                             MaxWidth="380" TextTrimming="CharacterEllipsis" />
+                  <controls:StatusBadge Text="{Binding InputMediaBadge}" />
+                </StackPanel>
+                <TextBlock Text="{Binding InputMediaMetaLine}" Classes="mono-meta"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button Grid.Column="2" Content="更换" Classes="mb-secondary sm"
+                      Command="{Binding PickInputMediaCommand}" VerticalAlignment="Center" />
+              <Button Grid.Column="3" Content="清空" Classes="mb-link"
+                      Command="{Binding ClearInputMediaCommand}" VerticalAlignment="Center" />
+            </Grid>
+          </controls:SurfaceCard>
+
+          <controls:SurfaceCard Title="全片场景自动识别范围"
+                                Subtitle="扫描结果按素材指纹自动缓存，后续筛选与导出无需重复分析"
+                                CardCornerRadius="16"
+                                ContentPadding="16">
+            <controls:SurfaceCard.HeaderRight>
+              <controls:StatusBadge Text="{Binding TotalSceneCountBadge}" IsMonospace="True" />
+            </controls:SurfaceCard.HeaderRight>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <Border Grid.Column="0" CornerRadius="12" Padding="14"
+                      Background="{StaticResource surface-sunken}"
+                      BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="{Binding AsmrCapabilitiesHeader}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{StaticResource text-primary}" />
+                  <ItemsControl ItemsSource="{Binding AsmrCapabilities}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SceneCapabilityChip">
+                        <Border Margin="0,0,6,6" Padding="9,4" CornerRadius="6"
+                                ToolTip.Tip="{Binding Description}"
+                                Background="{StaticResource surface-panel}"
+                                BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="6" Height="6" Fill="{Binding DotBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{StaticResource text-secondary}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="1" CornerRadius="12" Padding="14"
+                      Background="{StaticResource surface-sunken}"
+                      BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="{Binding NonAsmrCapabilitiesHeader}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{StaticResource text-tertiary}" />
+                  <ItemsControl ItemsSource="{Binding NonAsmrCapabilities}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SceneCapabilityChip">
+                        <Border Margin="0,0,6,6" Padding="9,4" CornerRadius="6"
+                                ToolTip.Tip="{Binding Description}"
+                                Background="{StaticResource surface-panel}"
+                                BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="6" Height="6" Fill="{Binding DotBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{StaticResource text-secondary}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 右侧：识别参数设定与启动卡 -->
+        <controls:SurfaceCard Grid.Column="1" CardCornerRadius="16" ContentPadding="20">
+          <DockPanel>
+            <Button DockPanel.Dock="Bottom" Margin="0,16,0,0" Classes="mb-primary" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanStartAnalysis}" Command="{Binding StartSceneAnalysisCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <controls:AppIcon Width="14" Height="14" Data="{StaticResource IconScan}" />
+                <TextBlock Text="{Binding AnalysisStartLabel}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <StackPanel Spacing="16">
+              <StackPanel Spacing="3">
+                <TextBlock Text="识别参数" FontSize="14" FontWeight="Bold" Foreground="{StaticResource text-primary}" />
+                <TextBlock Text="可按素材对话密度选择识别严格度" Classes="caption" />
+              </StackPanel>
+
+              <!-- 3 张可视化严格度卡片（固定等高，切换零位移） -->
+              <StackPanel Spacing="8">
+                <TextBlock Text="识别严格度" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource text-secondary}" />
+                <Grid x:Name="StrictnessCardsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                  <RadioButton Grid.Column="0" Classes="strict-card" GroupName="PreStrictCards"
+                               IsChecked="{Binding IsStrictnessRelaxed, Mode=OneWay}"
+                               Command="{Binding SetStrictnessCommand}" CommandParameter="{x:Static cfg:RecognitionStrictness.Relaxed}">
+                    <StackPanel Spacing="6">
+                      <Grid Height="18">
+                        <controls:AppIcon Classes="strict-icon" Width="16" Height="16" Data="{StaticResource IconStrictRelaxed}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                      </Grid>
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="strict-title" Text="宽松" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Classes="strict-desc" Text="保留细微触发与短段" FontSize="10.5" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel>
+                  </RadioButton>
+
+                  <RadioButton Grid.Column="1" Classes="strict-card" GroupName="PreStrictCards"
+                               IsChecked="{Binding IsStrictnessBalanced, Mode=OneWay}"
+                               Command="{Binding SetStrictnessCommand}" CommandParameter="{x:Static cfg:RecognitionStrictness.Balanced}">
+                    <StackPanel Spacing="6">
+                      <Grid Height="18" ColumnDefinitions="Auto,*">
+                        <controls:AppIcon Classes="strict-icon" Grid.Column="0" Width="16" Height="16" Data="{StaticResource IconStrictBalanced}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="5,1" CornerRadius="4" Background="{StaticResource accent}">
+                          <TextBlock Text="推荐" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource on-accent}" />
+                        </Border>
+                      </Grid>
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="strict-title" Text="均衡" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Classes="strict-desc" Text="谷值平滑收切" FontSize="10.5" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel>
+                  </RadioButton>
+
+                  <RadioButton Grid.Column="2" Classes="strict-card" GroupName="PreStrictCards"
+                               IsChecked="{Binding IsStrictnessStrict, Mode=OneWay}"
+                               Command="{Binding SetStrictnessCommand}" CommandParameter="{x:Static cfg:RecognitionStrictness.Strict}">
+                    <StackPanel Spacing="6">
+                      <Grid Height="18">
+                        <controls:AppIcon Classes="strict-icon" Width="16" Height="16" Data="{StaticResource IconStrictStrict}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                      </Grid>
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="strict-title" Text="严格" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Classes="strict-desc" Text="净音与合并杂谈优先" FontSize="10.5" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel>
+                  </RadioButton>
+                </Grid>
+              </StackPanel>
+
+              <Border Height="1" Background="{StaticResource border-divider}" />
+
+              <StackPanel Spacing="10">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="语音识别引擎" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource text-secondary}" />
+                  <ComboBox HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding AvailableSpeechModels}"
+                            SelectedItem="{Binding SelectedSpeechModel}"
+                            ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <StackPanel Grid.Column="0" Spacing="4">
+                    <TextBlock Text="硬件加速" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource text-secondary}" />
+                    <ComboBox HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding AvailableDevices}"
+                              SelectedItem="{Binding SelectedDevice}"
+                              ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="音频语言" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource text-secondary}" />
+                    <ComboBox HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding AvailableLanguages}"
+                              SelectedItem="{Binding SelectedLanguage}"
+                              ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+
+              <Border BorderBrush="{StaticResource border-divider}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="上下文语气预判" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource text-primary}" />
+                    <TextBlock Text="自动规避准备吸气与句尾拖尾" FontSize="11" Foreground="{StaticResource text-tertiary}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableContextAnticipation}" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </DockPanel>
+        </controls:SurfaceCard>
+        </Grid>
+      </Border>
+    </ScrollViewer>
+
+    <!-- ==================== STATE C：已分析主工作台（全宽 Bento 画布 + 底部导出操控坞） ==================== -->
+    <DockPanel IsVisible="{Binding HasAnalysis}">
+
+      <!-- 底部常驻纯白导出操控坞 -->
+      <Border DockPanel.Dock="Bottom"
+              Background="{StaticResource surface-panel}"
+              BorderBrush="{StaticResource border-default}"
+              BorderThickness="0,1,0,0"
+              Padding="20,10">
+        <Grid MaxWidth="1260" HorizontalAlignment="Stretch"
+              ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+
+          <!-- 左：预计成片时长与保留比例 -->
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <StackPanel Spacing="1">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Text="预计成片" FontSize="12" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Bottom" Margin="0,0,0,1" />
+                <TextBlock Text="{Binding EstimateDurationText}" FontFamily="{StaticResource font-mono}"
+                           FontSize="17" FontWeight="Bold" Foreground="{StaticResource text-primary}" />
+                <TextBlock Text="{Binding EstimateOriginalText}" FontFamily="{StaticResource font-mono}"
+                           FontSize="12" Foreground="{StaticResource text-muted}" VerticalAlignment="Bottom" Margin="0,0,0,1" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding EstimateCountText}" Classes="mono-meta" />
+                <TextBlock Text="{Binding EstimateSavedText}" FontFamily="{StaticResource font-mono}" FontSize="11"
+                           FontWeight="Medium" Foreground="{StaticResource accent}" />
+              </StackPanel>
+            </StackPanel>
+
+            <ProgressBar Classes="mb-bar" Width="84" Value="{Binding EstimatePercent}" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <!-- 中：导出核心规格 -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                      HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border Classes="seg-track">
+              <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="2">
+                <RadioButton Grid.Column="0" Classes="seg-item" GroupName="DockOutputKind" Content="跟随原材"
+                             IsChecked="{Binding IsOutputAuto, Mode=OneWay}"
+                             Command="{Binding SetOutputKindCommand}" CommandParameter="{x:Static cfg:OutputKind.Auto}" />
+                <RadioButton Grid.Column="1" Classes="seg-item" GroupName="DockOutputKind" Content="仅音频"
+                             IsChecked="{Binding IsOutputAudio, Mode=OneWay}"
+                             Command="{Binding SetOutputKindCommand}" CommandParameter="{x:Static cfg:OutputKind.AudioOnly}" />
+                <RadioButton Grid.Column="2" Classes="seg-item" GroupName="DockOutputKind" Content="保留视频"
+                             IsChecked="{Binding IsOutputVideo, Mode=OneWay}"
+                             Command="{Binding SetOutputKindCommand}" CommandParameter="{x:Static cfg:OutputKind.Video}" />
+              </Grid>
+            </Border>
+
+            <Border Classes="seg-track" IsEnabled="{Binding VideoCutEnabled}">
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="2">
+                <RadioButton Grid.Column="0" Classes="seg-item" GroupName="DockVideoCut" Content="无损快切"
+                             IsChecked="{Binding IsVideoCopy, Mode=OneWay}"
+                             Command="{Binding SetVideoCutModeCommand}" CommandParameter="{x:Static cfg:VideoCutMode.Copy}" />
+                <RadioButton Grid.Column="1" Classes="seg-item" GroupName="DockVideoCut" Content="逐帧精切"
+                             IsChecked="{Binding IsVideoPrecise, Mode=OneWay}"
+                             Command="{Binding SetVideoCutModeCommand}" CommandParameter="{x:Static cfg:VideoCutMode.Precise}" />
+              </Grid>
+            </Border>
+
+            <ComboBox Classes="drop-up" MinWidth="138"
+                      ItemsSource="{Binding AvailableAudioCodecs}"
+                      SelectedItem="{Binding SelectedAudioCodec}"
+                      ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+
+            <Button Classes="mb-secondary" Height="32" Padding="11,0"
+                    Command="{Binding ToggleExportPopoverCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding ExportPopoverSummaryText}" VerticalAlignment="Center" />
+                <controls:AppIcon Width="11" Height="11" Data="{StaticResource IconChevronUp}" Foreground="{StaticResource text-tertiary}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <Button Grid.Column="2" VerticalAlignment="Center" Classes="mb-primary" Padding="18,0"
+                  IsEnabled="{Binding CanExportNow}" Command="{Binding ExportSelectedScenesCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <controls:AppIcon Width="14" Height="14" Data="{StaticResource IconDownload}" />
+              <TextBlock Text="导出选中成片" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- 主内容区域（Bento 滚动画布 + 悬浮 Popover 叠层） -->
+      <Panel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <Border Padding="20,14,20,32">
+            <StackPanel MaxWidth="1260" HorizontalAlignment="Stretch" Spacing="14">
+
+            <!-- 0. 素材上下文栏 + 折叠式分析参数胶囊 -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Border Width="32" Height="32" CornerRadius="8"
+                        Background="{StaticResource surface-panel}"
+                        BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                  <controls:AppIcon Width="15" Height="15" Data="{StaticResource IconVideo}" Foreground="{StaticResource text-secondary}" />
+                </Border>
+                <TextBlock Text="{Binding InputFileName}" FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource text-primary}"
+                           MaxWidth="420" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <controls:StatusBadge Text="{Binding InputMediaBadge}" IsMonospace="True" />
+                <controls:StatusBadge Text="{Binding DetectedLanguageBadgeText}"
+                                      Tone="Accent"
+                                      IconData="{StaticResource IconCheck}" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Content="补跑 4 类" Classes="mb-primary sm" Height="30" IsVisible="{Binding CanSupplementScenes}"
+                        IsEnabled="{Binding CanStartAnalysis}" Command="{Binding SupplementScenesCommand}"
+                        ToolTip.Tip="复用旧时间轴，只补充口腔吸吮、吞咽、成人道具振动和摩擦，支持断点续跑。" />
+                <Button Classes="mb-secondary" Height="30" Padding="11,0"
+                        Command="{Binding ToggleAnalyzeDrawerCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <controls:AppIcon Width="13" Height="13" Data="{StaticResource IconSliders}" Foreground="{StaticResource accent}" />
+                    <TextBlock Text="{Binding AnalyzeSummaryPillText}" VerticalAlignment="Center" />
+                    <controls:AppIcon Width="11" Height="11" Data="{StaticResource IconChevronDown}" Foreground="{StaticResource text-tertiary}" />
+                  </StackPanel>
+                </Button>
+                <Button Content="更换素材" Classes="mb-secondary sm" Height="30"
+                        Command="{Binding PickInputMediaCommand}" />
+              </StackPanel>
+            </Grid>
+
+            <!-- 折叠展开：分析参数微调与重跑抽屉 -->
+            <controls:SurfaceCard IsVisible="{Binding IsAnalyzeDrawerOpen}"
+                                  CardCornerRadius="12"
+                                  ContentPadding="14">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <TextBlock Text="严格度" FontSize="12" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Center" />
+                    <Border Classes="seg-track">
+                      <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="2">
+                        <RadioButton Grid.Column="0" Classes="seg-item" GroupName="DrawerStrictSeg" Content="宽松"
+                                     IsChecked="{Binding IsStrictnessRelaxed, Mode=OneWay}"
+                                     Command="{Binding SetStrictnessCommand}" CommandParameter="{x:Static cfg:RecognitionStrictness.Relaxed}" />
+                        <RadioButton Grid.Column="1" Classes="seg-item" GroupName="DrawerStrictSeg" Content="均衡"
+                                     IsChecked="{Binding IsStrictnessBalanced, Mode=OneWay}"
+                                     Command="{Binding SetStrictnessCommand}" CommandParameter="{x:Static cfg:RecognitionStrictness.Balanced}" />
+                        <RadioButton Grid.Column="2" Classes="seg-item" GroupName="DrawerStrictSeg" Content="严格"
+                                     IsChecked="{Binding IsStrictnessStrict, Mode=OneWay}"
+                                     Command="{Binding SetStrictnessCommand}" CommandParameter="{x:Static cfg:RecognitionStrictness.Strict}" />
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+
+                  <ComboBox MinWidth="150" Margin="0,0,8,0"
+                            ItemsSource="{Binding AvailableSpeechModels}"
+                            SelectedItem="{Binding SelectedSpeechModel}"
+                            ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+
+                  <ComboBox MinWidth="136" Margin="0,0,8,0"
+                            ItemsSource="{Binding AvailableDevices}"
+                            SelectedItem="{Binding SelectedDevice}"
+                            ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+
+                  <ComboBox MinWidth="112"
+                            ItemsSource="{Binding AvailableLanguages}"
+                            SelectedItem="{Binding SelectedLanguage}"
+                            ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+                </WrapPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Content="完整重新分析" Classes="mb-primary sm"
+                          IsEnabled="{Binding CanStartAnalysis}"
+                          Command="{Binding StartSceneAnalysisCommand}" />
+                  <Button Content="收起" Classes="mb-link"
+                          Command="{Binding ToggleAnalyzeDrawerCommand}" />
+                </StackPanel>
+              </Grid>
+            </controls:SurfaceCard>
+
+            <!-- 1. 纸感清透声学波形时间轴卡 -->
+            <controls:SurfaceCard CardCornerRadius="16" ContentPadding="14,10">
+              <controls:SurfaceCard.HeaderExtra>
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="mb-icon" ToolTip.Tip="上一片段"
+                          Command="{Binding PreviousSegmentCommand}">
+                    <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconPrevSegment}" />
+                  </Button>
+                  <Button Classes="mb-primary sm" Height="28" Padding="11,0"
+                          Command="{Binding ToggleCurrentSegmentPreviewCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <controls:AppIcon Width="10" Height="10" Data="{StaticResource IconPlay}" IsFilled="True" IsVisible="{Binding !IsPreviewPlaying}" />
+                      <controls:AppIcon Width="10" Height="10" Data="{StaticResource IconStop}" IsFilled="True" IsVisible="{Binding IsPreviewPlaying}" />
+                      <TextBlock Text="{Binding PlayTransportButtonText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="mb-icon" ToolTip.Tip="下一片段"
+                          Command="{Binding NextSegmentCommand}">
+                    <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconNextSegment}" />
+                  </Button>
+
+                  <controls:StatusBadge Text="{Binding TransportTimecodeText}" IsMonospace="True" Margin="4,0,0,0" />
+                  <TextBlock Text="{Binding ActivePreviewTitle}"
+                             FontSize="12" Foreground="{StaticResource text-tertiary}"
+                             MaxWidth="380" TextTrimming="CharacterEllipsis"
+                             Margin="4,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+              </controls:SurfaceCard.HeaderExtra>
+
+              <controls:SurfaceCard.HeaderRight>
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <Border Width="10" Height="10" CornerRadius="2" Background="#BF4F46E5" VerticalAlignment="Center" />
+                      <TextBlock Text="实底 = 保留" FontSize="11" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <Border Width="10" Height="10" CornerRadius="2" Background="#FFF5F7FA" BorderBrush="#FFDCE0E8" BorderThickness="1" VerticalAlignment="Center" />
+                      <TextBlock Text="斜纹 = 剪除" FontSize="11" Foreground="{StaticResource text-tertiary}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <Border Classes="seg-track">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="2">
+                      <RadioButton Grid.Column="0" Classes="seg-item" GroupName="ZoomSeg" Content="1×" Padding="8,0"
+                                   IsChecked="{Binding IsZoom1x, Mode=OneWay}"
+                                   Command="{Binding SetTimelineZoomCommand}">
+                        <RadioButton.CommandParameter>
+                          <x:Double>1.0</x:Double>
+                        </RadioButton.CommandParameter>
+                      </RadioButton>
+                      <RadioButton Grid.Column="1" Classes="seg-item" GroupName="ZoomSeg" Content="2×" Padding="8,0"
+                                   IsChecked="{Binding IsZoom2x, Mode=OneWay}"
+                                   Command="{Binding SetTimelineZoomCommand}">
+                        <RadioButton.CommandParameter>
+                          <x:Double>2.0</x:Double>
+                        </RadioButton.CommandParameter>
+                      </RadioButton>
+                      <RadioButton Grid.Column="2" Classes="seg-item" GroupName="ZoomSeg" Content="4×" Padding="8,0"
+                                   IsChecked="{Binding IsZoom4x, Mode=OneWay}"
+                                   Command="{Binding SetTimelineZoomCommand}">
+                        <RadioButton.CommandParameter>
+                          <x:Double>4.0</x:Double>
+                        </RadioButton.CommandParameter>
+                      </RadioButton>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </controls:SurfaceCard.HeaderRight>
+
+              <ScrollViewer x:Name="TimelineScroller"
+                            AllowAutoHide="False"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Disabled">
+                <controls:SceneTimelineBar Height="108" ViewportWidth="{Binding #TimelineScroller.Viewport.Width}"
+                                           ViewportOffset="{Binding #TimelineScroller.Offset.X}"
+                                           Segments="{Binding TimelineSegments}"
+                                           TotalDurationSeconds="{Binding TimelineTotalDuration}"
+                                           ActivePreviewSegmentId="{Binding ActivePreviewSegmentId}"
+                                           FocusedSegmentId="{Binding FocusedSegmentId}"
+                                           ZoomFactor="{Binding TimelineZoom}"
+                                           RedrawVersion="{Binding TimelineRedrawVersion}"
+                                           SegmentClickCommand="{Binding ToggleSegmentPreviewCommand}"
+                                           SegmentToggleCommand="{Binding ToggleSegmentSelectionCommand}" />
+              </ScrollViewer>
+            </controls:SurfaceCard>
+
+            <!-- 2. 场景筛选标签云 + 快捷配方 -->
+            <controls:SurfaceCard Title="场景筛选"
+                                  Subtitle="{Binding SelectionStatus}"
+                                  CardCornerRadius="16"
+                                  ContentPadding="16,14">
+              <controls:SurfaceCard.HeaderRight>
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="mb-soft" Command="{Binding SelectOnlyAsmrScenesCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconRecipeAsmr}" />
+                      <TextBlock Text="仅留 ASMR" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="mb-secondary sm" Command="{Binding SelectSleepPresetCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconRecipeSleep}" />
+                      <TextBlock Text="掏耳 + 舔耳" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="mb-secondary sm" Command="{Binding SelectWhisperHeartbeatPresetCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconRecipeWhisper}" />
+                      <TextBlock Text="低语 + 心跳" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="mb-secondary sm" Command="{Binding SelectChatOnlyPresetCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconRecipeChat}" />
+                      <TextBlock Text="仅留杂谈" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Border Width="1" Height="14" Background="{StaticResource border-default}" Margin="2,0" />
+                  <Button Content="全选" Classes="mb-link" Command="{Binding SelectAllScenesCommand}" />
+                  <Button Content="反选" Classes="mb-link" Command="{Binding InvertSceneSelectionCommand}" />
+                  <Button Content="清空" Classes="mb-link" Command="{Binding ClearAllScenesCommand}" />
+                </StackPanel>
+              </controls:SurfaceCard.HeaderRight>
+
+              <StackPanel Spacing="12">
+                <!-- ASMR 触发音组 -->
+                <StackPanel Spacing="7">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="ASMR 触发音" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource text-tertiary}" />
+                    <TextBlock Grid.Column="1" Text="{Binding AsmrSelectedDurationText}" Classes="mono-meta" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding AsmrSceneCategories}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SceneCategorySelectionItem">
+                        <controls:SceneCategoryPill CategoryName="{Binding ShortDisplayName}"
+                                                    StatsText="{Binding CompactStatsText}"
+                                                    DotBrush="{Binding CategoryAccentBrush}"
+                                                    IsChecked="{Binding IsSelected}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <Border Height="1" Background="{StaticResource border-divider}" IsVisible="{Binding NonAsmrSceneCategories.Count}" />
+
+                <!-- 非 ASMR 干扰与待复听组 -->
+                <StackPanel Spacing="7" IsVisible="{Binding NonAsmrSceneCategories.Count}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="非 ASMR / 干扰 / 待复听" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource text-tertiary}" />
+                    <TextBlock Grid.Column="1" Text="{Binding NonAsmrSelectedDurationText}" Classes="mono-meta" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding NonAsmrSceneCategories}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SceneCategorySelectionItem">
+                        <controls:SceneCategoryPill CategoryName="{Binding ShortDisplayName}"
+                                                    StatsText="{Binding CompactStatsText}"
+                                                    DotBrush="{Binding CategoryAccentBrush}"
+                                                    IsChecked="{Binding IsSelected}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </controls:SurfaceCard>
+
+            <!-- 3. 片段明细表 -->
+            <controls:SurfaceCard Title="片段明细"
+                                  CardCornerRadius="16"
+                                  ContentPadding="0">
+              <controls:SurfaceCard.HeaderExtra>
+                <Border Classes="seg-track" Margin="4,0,0,0">
+                  <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="2">
+                    <RadioButton Grid.Column="0" Classes="seg-item" GroupName="SegFilter4"
+                                 Content="{Binding AllSegmentsCountText}"
+                                 IsChecked="{Binding IsFilterAllSegments, Mode=OneWay}"
+                                 Command="{Binding SetFilterAllSegmentsCommand}" />
+                    <RadioButton Grid.Column="1" Classes="seg-item" GroupName="SegFilter4"
+                                 Content="{Binding SelectedSegmentsCountText}"
+                                 IsChecked="{Binding IsFilterSelectedOnly, Mode=OneWay}"
+                                 Command="{Binding SetFilterSelectedOnlyCommand}" />
+                    <RadioButton Grid.Column="2" Classes="seg-item" GroupName="SegFilter4"
+                                 Content="{Binding ExcludedSegmentsCountText}"
+                                 IsChecked="{Binding IsFilterExcludedOnly, Mode=OneWay}"
+                                 Command="{Binding SetFilterExcludedOnlyCommand}" />
+                    <RadioButton Grid.Column="3" Classes="seg-item" GroupName="SegFilter4"
+                                 Content="{Binding UncertainSegmentsCountText}"
+                                 IsChecked="{Binding IsFilterUncertainOnly, Mode=OneWay}"
+                                 Command="{Binding SetFilterUncertainOnlyCommand}" />
+                  </Grid>
+                </Border>
+              </controls:SurfaceCard.HeaderExtra>
+
+              <controls:SurfaceCard.HeaderRight>
+                <Panel Width="220">
+                  <TextBox Classes="sm" Padding="28,0,10,0"
+                           Text="{Binding SegmentSearchText}"
+                           Watermark="按场景、台词或时间筛选…" />
+                  <controls:AppIcon Width="13" Height="13"
+                                    Data="{StaticResource IconSearch}"
+                                    Foreground="{StaticResource text-muted}"
+                                    HorizontalAlignment="Left" Margin="9,0,0,0" />
+                </Panel>
+              </controls:SurfaceCard.HeaderRight>
+
+              <ItemsControl x:Name="SegmentDetails" ItemsSource="{Binding FilteredTimelineSegments}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SceneSegmentSelectionItem">
+                    <Border Padding="16,9"
+                            BorderBrush="{StaticResource border-divider}"
+                            BorderThickness="0,1,0,0"
+                            Background="Transparent"
+                            PointerPressed="OnSegmentRowPointerPressed">
+                      <Grid ColumnDefinitions="56,114,128,*,44,68" ColumnSpacing="12">
+                        <!-- 保留/剪除微胶囊按钮 -->
+                        <ToggleButton Grid.Column="0"
+                                      IsChecked="{Binding IsSelected}"
+                                      HorizontalAlignment="Stretch"
+                                      Height="25" Padding="0" CornerRadius="6"
+                                      Cursor="Hand"
+                                      VerticalAlignment="Center">
+                          <ToggleButton.Styles>
+                            <Style Selector="ToggleButton">
+                              <Setter Property="Background" Value="{StaticResource surface-canvas}" />
+                              <Setter Property="BorderBrush" Value="{StaticResource border-subtle}" />
+                              <Setter Property="BorderThickness" Value="1" />
+                              <Setter Property="Foreground" Value="{StaticResource text-muted}" />
+                              <Setter Property="FontSize" Value="11" />
+                              <Setter Property="FontWeight" Value="Medium" />
+                            </Style>
+                            <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+                              <Setter Property="Background" Value="{StaticResource accent-tint}" />
+                              <Setter Property="BorderBrush" Value="{StaticResource accent-line-soft}" />
+                              <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+                            </Style>
+                          </ToggleButton.Styles>
+                          <TextBlock Text="{Binding KeepBadgeText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </ToggleButton>
+
+                        <!-- 时间段 -->
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                          <TextBlock Text="{Binding TimeRangeText}" Classes="mono-value" />
+                          <TextBlock Text="{Binding DurationBadgeText}" Classes="mono-meta" />
+                        </StackPanel>
+
+                        <!-- 场景分类 -->
+                        <controls:StatusBadge Grid.Column="2"
+                                              Text="{Binding ShortCategoryName}"
+                                              DotBrush="{Binding CategoryAccentBrush}"
+                                              HorizontalAlignment="Left" />
+
+                        <!-- 台词与微调标记 -->
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding DetailText}" FontSize="12"
+                                     Foreground="{StaticResource text-secondary}"
+                                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                          <controls:StatusBadge Text="已微调" Tone="Accent"
+                                                IsVisible="{Binding IsManualOverride}" />
+                        </StackPanel>
+
+                        <!-- 置信度 -->
+                        <TextBlock Grid.Column="4" Text="{Binding ConfidenceText}" Classes="mono-meta"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                        <!-- 试听按钮 -->
+                        <Button Grid.Column="5" Classes="mb-secondary xs" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Command="{Binding #WorkspacePageRoot.((vm:MainWindowViewModel)DataContext).ToggleSegmentPreviewCommand}"
+                                CommandParameter="{Binding}">
+                          <StackPanel Orientation="Horizontal" Spacing="5">
+                            <controls:AppIcon Width="9" Height="9" Data="{StaticResource IconPlay}" IsFilled="True" IsVisible="{Binding !IsPreviewing}" />
+                            <controls:AppIcon Width="9" Height="9" Data="{StaticResource IconStop}" IsFilled="True" IsVisible="{Binding IsPreviewing}" Foreground="{StaticResource danger-ink}" />
+                            <TextBlock Text="{Binding PreviewButtonText}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </controls:SurfaceCard>
+
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+
+        <!-- 底部上浮导出精细设置 Popover（点击外部透明层自动收起） -->
+        <Panel IsVisible="{Binding IsExportPopoverOpen}">
+          <Border Background="Transparent" PointerPressed="OnExportBackdropPointerPressed" />
+          <controls:SurfaceCard Width="404"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Margin="0,0,20,10"
+                                CardCornerRadius="14"
+                                CardBorderBrush="{StaticResource border-popup}"
+                                ContentPadding="16">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="切点过渡、质检与保存位置" FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource text-primary}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="mb-icon" Width="24" Height="24"
+                        Command="{Binding ToggleExportPopoverCommand}">
+                  <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconClose}" />
+                </Button>
+              </Grid>
+
+              <Border Height="1" Background="{StaticResource border-divider}" />
+
+              <StackPanel Spacing="6">
+                <TextBlock Text="切点过渡" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource text-tertiary}" />
+                <Border Classes="seg-track" Padding="3">
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="3">
+                    <RadioButton Grid.Column="0" Classes="seg-item" GroupName="PopBoundarySeg" Content="自然平滑"
+                                 IsChecked="{Binding IsBoundarySmooth, Mode=OneWay}"
+                                 Command="{Binding SetBoundaryModeCommand}" CommandParameter="{x:Static cfg:BoundaryRefinementMode.NaturalSmooth}" />
+                    <RadioButton Grid.Column="1" Classes="seg-item" GroupName="PopBoundarySeg" Content="严苛净切"
+                                 IsChecked="{Binding IsBoundaryClean, Mode=OneWay}"
+                                 Command="{Binding SetBoundaryModeCommand}" CommandParameter="{x:Static cfg:BoundaryRefinementMode.StrictClean}" />
+                    <RadioButton Grid.Column="2" Classes="seg-item" GroupName="PopBoundarySeg" Content="精准原界"
+                                 IsChecked="{Binding IsBoundaryExact, Mode=OneWay}"
+                                 Command="{Binding SetBoundaryModeCommand}" CommandParameter="{x:Static cfg:BoundaryRefinementMode.Exact}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                <Border Grid.Row="0" Grid.Column="0" Padding="10,8" CornerRadius="8"
+                        Background="{StaticResource surface-sunken}" BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="残留人声复核" FontSize="12" Foreground="{StaticResource text-secondary}" VerticalAlignment="Center" />
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding ReviewEnabled}" />
+                  </Grid>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="1" Padding="10,8" CornerRadius="8"
+                        Background="{StaticResource surface-sunken}" BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="同步节目单" FontSize="12" Foreground="{StaticResource text-secondary}" VerticalAlignment="Center" />
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding GenerateProgramMenu}" />
+                  </Grid>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="0" Padding="10,8" CornerRadius="8"
+                        Background="{StaticResource surface-sunken}" BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="首尾 0.5s 淡化" FontSize="12" Foreground="{StaticResource text-secondary}" VerticalAlignment="Center" />
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding EdgeFadeEnabled}" />
+                  </Grid>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Padding="10,8" CornerRadius="8"
+                        Background="{StaticResource surface-sunken}" BorderBrush="{StaticResource border-default}" BorderThickness="1">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="自适应音频过渡" FontSize="12" Foreground="{StaticResource text-secondary}" VerticalAlignment="Center"
+                               ToolTip.Tip="根据切口两侧音量调整淡入淡出。只重编码音频，不改变拼接时长。" />
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding JoinFadeEnabled}" />
+                  </Grid>
+                </Border>
+              </Grid>
+
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <StackPanel Spacing="3" VerticalAlignment="Center">
+                  <TextBlock Text="最短片段" FontSize="12" Foreground="{StaticResource text-secondary}" />
+                  <TextBlock IsVisible="{Binding !IsBoundaryExact}" Text="0 关闭 · 高频或低频为主的短段按 1.5 倍筛选" FontSize="11" Foreground="{StaticResource text-tertiary}" />
+                  <TextBlock IsVisible="{Binding IsBoundaryExact}" Text="精准原界下保留短片段" FontSize="11" Foreground="{StaticResource text-tertiary}" />
+                </StackPanel>
+                <NumericUpDown Grid.Column="1" Width="100" IsEnabled="{Binding !IsBoundaryExact}" Value="{Binding MinExportClipSeconds}"
+                               Minimum="0" Maximum="30" Increment="0.5" FormatString="0.0" />
+                <TextBlock Grid.Column="2" Text="秒" Classes="mono-meta" VerticalAlignment="Center" />
+              </Grid>
+
+              <StackPanel Spacing="5">
+                <TextBlock Text="保存位置" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource text-tertiary}" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                  <TextBox Grid.Column="0" Text="{Binding OutputDirectory}" FontFamily="{StaticResource font-mono}" FontSize="11.5" />
+                  <Button Grid.Column="1" Content="更改" Classes="mb-secondary sm" Height="32"
+                          Command="{Binding PickOutputDirectoryCommand}" />
+                  <Button Grid.Column="2" Content="打开" Classes="mb-link" Height="32"
+                          Command="{Binding OpenOutputDirectoryCommand}" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </controls:SurfaceCard>
+        </Panel>
+      </Panel>
+    </DockPanel>
+
+  </Panel>
+</UserControl>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ASCliper.Inference</RootNamespace>
+    <AssemblyName>ASCliper.Inference</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ASCliper.Core\ASCliper.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,455 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:ASCliper.App.Controls">
+
+  <!-- ==================== 1. SurfaceCard 通用纯白 Bento 表面卡片 ==================== -->
+  <ControlTheme x:Key="{x:Type controls:SurfaceCard}" TargetType="controls:SurfaceCard">
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="CardBorderBrush" Value="{StaticResource border-default}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CardCornerRadius" Value="14" />
+    <Setter Property="ContentPadding" Value="16" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <!-- 底层：圆角底面与柔和投影（不裁切投影） -->
+          <Border Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CardCornerRadius}"
+                  BoxShadow="{StaticResource shadow-card}" />
+
+          <!-- 中层：内缩边框厚度的圆角裁切内容区（子元素永不覆盖圆角描边） -->
+          <Border Margin="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CardCornerRadius}"
+                  ClipToBounds="True">
+            <DockPanel>
+              <!-- 可选卡片顶栏（透明底避免盖住顶部圆角边框） -->
+              <Border DockPanel.Dock="Top"
+                      IsVisible="{TemplateBinding HasHeader}"
+                      Background="Transparent"
+                      BorderBrush="{StaticResource border-default}"
+                      BorderThickness="0,0,0,1"
+                      Padding="16,10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock Text="{TemplateBinding Title}"
+                               IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="13" FontWeight="SemiBold"
+                               Foreground="{StaticResource text-primary}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{TemplateBinding Subtitle}"
+                               IsVisible="{TemplateBinding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12"
+                               Foreground="{StaticResource text-muted}"
+                               VerticalAlignment="Center" />
+                    <ContentPresenter Content="{TemplateBinding HeaderExtra}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <ContentPresenter Grid.Column="1"
+                                    Content="{TemplateBinding HeaderRight}"
+                                    VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <!-- 内容区 -->
+              <ContentPresenter Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Margin="{TemplateBinding ContentPadding}" />
+            </DockPanel>
+          </Border>
+
+          <!-- 顶层：完整圆角结构描边，始终位于内容之上不缺角 -->
+          <Border BorderBrush="{TemplateBinding CardBorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CardCornerRadius}"
+                  IsHitTestVisible="False" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- ==================== 2. StatusBadge 通用语义状态徽章 ==================== -->
+  <ControlTheme x:Key="{x:Type controls:StatusBadge}" TargetType="controls:StatusBadge">
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Background" Value="{StaticResource surface-nav-well}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-default}" />
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Ellipse Width="6" Height="6"
+                     Fill="{TemplateBinding DotBrush}"
+                     IsVisible="{TemplateBinding HasDot}"
+                     VerticalAlignment="Center" />
+            <controls:AppIcon Width="11" Height="11"
+                              Data="{TemplateBinding IconData}"
+                              Foreground="{TemplateBinding Foreground}"
+                              StrokeThickness="2.1"
+                              IsVisible="{TemplateBinding HasIcon}"
+                              VerticalAlignment="Center" />
+            <TextBlock Text="{TemplateBinding Text}"
+                       FontFamily="{TemplateBinding FontFamily}"
+                       FontSize="{TemplateBinding FontSize}"
+                       FontWeight="{TemplateBinding FontWeight}"
+                       Foreground="{TemplateBinding Foreground}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:accent">
+      <Setter Property="Background" Value="{StaticResource accent-tint}" />
+      <Setter Property="BorderBrush" Value="{StaticResource accent-line-soft}" />
+      <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+    </Style>
+    <Style Selector="^:success">
+      <Setter Property="Background" Value="{StaticResource success-soft}" />
+      <Setter Property="BorderBrush" Value="#FFA7F3D0" />
+      <Setter Property="Foreground" Value="{StaticResource success-ink}" />
+    </Style>
+    <Style Selector="^:warning">
+      <Setter Property="Background" Value="{StaticResource warning-soft}" />
+      <Setter Property="BorderBrush" Value="{StaticResource warning-line}" />
+      <Setter Property="Foreground" Value="{StaticResource warning-ink}" />
+    </Style>
+    <Style Selector="^:danger">
+      <Setter Property="Background" Value="{StaticResource danger-bg}" />
+      <Setter Property="BorderBrush" Value="{StaticResource danger-line}" />
+      <Setter Property="Foreground" Value="{StaticResource danger-ink}" />
+    </Style>
+    <Style Selector="^:mono">
+      <Setter Property="FontFamily" Value="{StaticResource font-mono}" />
+    </Style>
+    <Style Selector="^:pill">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="10,4" />
+    </Style>
+  </ControlTheme>
+
+  <!-- ==================== 3. SettingRow 通用双栏设置行 ==================== -->
+  <ControlTheme x:Key="{x:Type controls:SettingRow}" TargetType="controls:SettingRow">
+    <Setter Property="MinHeight" Value="56" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-divider}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}"
+                MinHeight="{TemplateBinding MinHeight}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="{TemplateBinding Title}"
+                         FontSize="12.5"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource text-primary}" />
+              <TextBlock Name="PART_Desc"
+                         Text="{TemplateBinding Description}"
+                         IsVisible="{TemplateBinding HasDescription}"
+                         FontSize="11.5"
+                         Foreground="{StaticResource text-tertiary}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+            <ContentPresenter Grid.Column="1"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:first">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="^:mono-desc /template/ TextBlock#PART_Desc">
+      <Setter Property="FontFamily" Value="{StaticResource font-mono}" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+  </ControlTheme>
+
+  <!-- ==================== 4. SceneCategoryPill 场景分类筛选胶囊 ==================== -->
+  <ControlTheme x:Key="{x:Type controls:SceneCategoryPill}" TargetType="controls:SceneCategoryPill">
+    <Setter Property="Background" Value="{StaticResource surface-canvas}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-subtle}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="11,6" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Margin" Value="0,0,7,7" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Bg"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+            <Ellipse Name="PART_Dot"
+                     Width="7" Height="7"
+                     Fill="#FFCBD5E1"
+                     VerticalAlignment="Center" />
+            <TextBlock Name="PART_Name"
+                       Text="{TemplateBinding CategoryName}"
+                       FontSize="12"
+                       FontWeight="Normal"
+                       Foreground="{StaticResource text-muted}"
+                       VerticalAlignment="Center" />
+            <TextBlock Name="PART_Stats"
+                       Text="{TemplateBinding StatsText}"
+                       FontFamily="{StaticResource font-mono}"
+                       FontSize="10.5"
+                       Foreground="{StaticResource text-muted}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#PART_Bg">
+      <Setter Property="BorderBrush" Value="#FFCBD5E1" />
+    </Style>
+    <Style Selector="^:pointerover /template/ TextBlock#PART_Name">
+      <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+    </Style>
+
+    <Style Selector="^:checked /template/ Border#PART_Bg">
+      <Setter Property="Background" Value="{StaticResource surface-panel}" />
+      <Setter Property="BorderBrush" Value="{StaticResource accent-line}" />
+      <Setter Property="BoxShadow" Value="{StaticResource shadow-xs}" />
+    </Style>
+    <Style Selector="^:checked /template/ Ellipse#PART_Dot">
+      <Setter Property="Fill" Value="{Binding DotBrush, RelativeSource={RelativeSource TemplatedParent}}" />
+    </Style>
+    <Style Selector="^:checked /template/ TextBlock#PART_Name">
+      <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="^:checked /template/ TextBlock#PART_Stats">
+      <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- ==================== 5. ComboBox 独立精修主题（彻底覆盖 FluentTheme，消除直角聚焦框与残留底色） ==================== -->
+  <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-control}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="MaxDropDownHeight" Value="320" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="3" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent" ClipToBounds="False">
+          <Border Name="PART_Trigger"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  MinHeight="{TemplateBinding MinHeight}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{TemplateBinding Padding}">
+              <ContentPresenter Name="PART_SelectionContent"
+                                Grid.Column="0"
+                                Background="Transparent"
+                                Content="{TemplateBinding SelectionBoxItem}"
+                                ContentTemplate="{TemplateBinding ItemTemplate}"
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+              <controls:AppIcon Name="PART_Chevron"
+                                Grid.Column="1"
+                                Width="12" Height="12"
+                                Data="{StaticResource IconChevronDown}"
+                                Foreground="#FF64748B"
+                                StrokeThickness="1.9"
+                                VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <Popup Name="PART_Popup"
+                 WindowManagerAddShadowHint="False"
+                 IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                 MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                 PlacementTarget="PART_Trigger"
+                 Placement="BottomEdgeAlignedLeft"
+                 HorizontalOffset="-8"
+                 VerticalOffset="4"
+                 IsLightDismissEnabled="True"
+                 InheritsTransform="True">
+            <Border Name="PopupBorder"
+                    MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                    Margin="8,2,8,12"
+                    Background="{StaticResource surface-panel}"
+                    BorderBrush="{StaticResource border-popup}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource radius-popup-corner}"
+                    Padding="5"
+                    BoxShadow="{StaticResource shadow-popup}">
+              <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                <ItemsPresenter Name="PART_ItemsPresenter"
+                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^.drop-up /template/ Popup#PART_Popup">
+      <Setter Property="Placement" Value="TopEdgeAlignedLeft" />
+      <Setter Property="VerticalOffset" Value="-4" />
+    </Style>
+    <Style Selector="^.drop-up /template/ Border#PopupBorder">
+      <Setter Property="Margin" Value="8,12,8,2" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#PART_Trigger">
+      <Setter Property="BorderBrush" Value="{StaticResource accent-line}" />
+      <Setter Property="Background" Value="{StaticResource surface-sunken}" />
+    </Style>
+    <Style Selector="^:pressed /template/ Border#PART_Trigger">
+      <Setter Property="BorderBrush" Value="{StaticResource accent}" />
+      <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    </Style>
+    <Style Selector="^:focus-visible /template/ Border#PART_Trigger">
+      <Setter Property="BorderBrush" Value="{StaticResource accent}" />
+      <Setter Property="Background" Value="{StaticResource surface-panel}" />
+      <Setter Property="BoxShadow" Value="{StaticResource shadow-focus-accent}" />
+    </Style>
+    <Style Selector="^:dropdownopen /template/ Border#PART_Trigger">
+      <Setter Property="BorderBrush" Value="{StaticResource accent}" />
+      <Setter Property="Background" Value="{StaticResource surface-panel}" />
+      <Setter Property="BoxShadow" Value="{StaticResource shadow-focus-accent}" />
+    </Style>
+    <Style Selector="^:dropdownopen /template/ controls|AppIcon#PART_Chevron">
+      <Setter Property="Foreground" Value="{StaticResource accent}" />
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- ==================== 6. ComboBoxItem 独立精修主题（纯圆角胶囊高亮，无直角内底色） ==================== -->
+  <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="#FF334155" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_ItemBg"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                MinHeight="{TemplateBinding MinHeight}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Grid.Column="0"
+                              Background="Transparent"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <controls:AppIcon Name="PART_SelectedCheck"
+                              Grid.Column="1"
+                              Width="12" Height="12"
+                              Data="{StaticResource IconCheck}"
+                              Foreground="{StaticResource accent}"
+                              StrokeThickness="2.2"
+                              IsVisible="False"
+                              VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#PART_ItemBg">
+      <Setter Property="Background" Value="{StaticResource fill-dropdown-hover}" />
+    </Style>
+    <Style Selector="^:pointerover">
+      <Setter Property="Foreground" Value="#FF0F172A" />
+    </Style>
+    <Style Selector="^:focus-visible /template/ Border#PART_ItemBg">
+      <Setter Property="Background" Value="{StaticResource fill-dropdown-hover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource accent-line}" />
+    </Style>
+    <Style Selector="^:selected /template/ Border#PART_ItemBg">
+      <Setter Property="Background" Value="{StaticResource accent-tint}" />
+    </Style>
+    <Style Selector="^:selected">
+      <Setter Property="Foreground" Value="{StaticResource accent}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="^:selected /template/ controls|AppIcon#PART_SelectedCheck">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:selected:pointerover /template/ Border#PART_ItemBg">
+      <Setter Property="Background" Value="{StaticResource accent-tint-hover}" />
+    </Style>
+    <Style Selector="^:selected:pointerover">
+      <Setter Property="Foreground" Value="{StaticResource accent-hover}" />
+    </Style>
+    <Style Selector="^:selected:focus-visible /template/ Border#PART_ItemBg">
+      <Setter Property="Background" Value="{StaticResource accent-tint}" />
+      <Setter Property="BorderBrush" Value="{StaticResource accent-line}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- ==================== 7. 精简浮层下拉菜单容器（透明壳体，由内部圆角卡片承载阴影） ==================== -->
+  <ControlTheme x:Key="CleanMenuFlyoutPresenter" TargetType="FlyoutPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Background="Transparent" />
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+</ResourceDictionary>

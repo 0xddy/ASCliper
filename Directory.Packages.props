@@ -1,0 +1,43 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Avalonia UI 11+ & MVVM -->
+    <PackageVersion Include="Avalonia" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Diagnostics" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="11.3.23" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+
+    <!-- .NET Extensions & SIMD Tensors -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageVersion Include="System.Numerics.Tensors" Version="10.0.15" />
+
+    <!-- ONNX Runtime 1.24.4 (Unified ABI for CUDA + DirectML side-by-side) -->
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.4" />
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime.Gpu.Windows" Version="1.24.4" />
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+
+    <!-- Tokenizers & Japanese Morphology for Qwen3-ASR / ForcedAligner / CLAP -->
+    <PackageVersion Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
+    <PackageVersion Include="LibNMeCab" Version="0.10.2" />
+
+    <!-- Whisper.net 1.9.1 (CUDA12 + Vulkan + CPU multi-runtime) -->
+    <PackageVersion Include="Whisper.net" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime.Cuda12" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime.Vulkan" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
+
+    <!-- FFmpeg C API 1:1 P/Invoke (FFmpeg 7.1 LTS) -->
+    <PackageVersion Include="FFmpeg.AutoGen" Version="7.1.1" />
+
+    <!-- Testing -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ASCliper.App.ViewModels"
+             xmlns:controls="using:ASCliper.App.Controls"
+             xmlns:conv="using:ASCliper.App.Converters"
+             x:Class="ASCliper.App.Views.Pages.SettingsView"
+             x:DataType="vm:MainWindowViewModel">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="EnumDisplayItemTemplate" x:DataType="x:Object">
+      <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel Background="{StaticResource surface-canvas}">
+
+    <!-- 吸顶页头：长页面滚动时「保存设置」与校验提示始终触手可及 -->
+    <Border DockPanel.Dock="Top"
+            Background="{StaticResource surface-canvas}"
+            BorderBrush="{StaticResource border-default}"
+            BorderThickness="0,0,0,1"
+            Padding="24,18,24,14">
+      <StackPanel MaxWidth="740" HorizontalAlignment="Stretch" Spacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Grid.Column="0" Spacing="3">
+            <TextBlock Text="偏好设置" Classes="title-page" />
+            <TextBlock Text="调整语气预判、空窗压缩与网络代理参数" Classes="caption" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="保存设置" Classes="mb-primary sm"
+                  Command="{Binding SavePreferencesCommand}" VerticalAlignment="Center" />
+        </Grid>
+
+        <Border IsVisible="{Binding HasValidationMessage}"
+                Padding="12,8" CornerRadius="8"
+                Background="{StaticResource danger-bg}"
+                BorderBrush="{StaticResource danger-line}"
+                BorderThickness="1">
+          <TextBlock Text="{Binding ValidationMessage}"
+                     Foreground="{StaticResource danger-ink}"
+                     FontSize="12" TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer x:Name="SettingsScroller"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <Border Padding="24,20,24,44">
+        <StackPanel MaxWidth="740" HorizontalAlignment="Stretch" Spacing="20">
+
+          <!-- 组 1：识别与语气预判 -->
+          <StackPanel Spacing="8">
+            <TextBlock Text="识别与语气预判" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource text-tertiary}" Margin="4,0,0,0" />
+            <controls:SurfaceCard CardCornerRadius="14" ContentPadding="0">
+              <StackPanel>
+                <controls:SettingRow Title="上下文语气预判"
+                                     Description="自动侦测说话前准备吸气与句尾拖尾，在低音量谷值平滑收切"
+                                     IsFirst="True">
+                  <ToggleSwitch IsChecked="{Binding EnableContextAnticipation}" />
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="前导预判窗口"
+                                     Description="范围 0 – 15 秒 · 严格模式自动不低于 5.0 秒"
+                                     IsDescriptionMonospace="True">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumericUpDown Width="110" Value="{Binding ContextPreSeconds}" Minimum="0" Maximum="15" Increment="0.5" FormatString="0.0" />
+                    <TextBlock Text="s" Classes="mono-meta" VerticalAlignment="Center" />
+                  </StackPanel>
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="句尾拖尾窗口"
+                                     Description="范围 0 – 15 秒 · 严格模式自动不低于 7.0 秒"
+                                     IsDescriptionMonospace="True">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumericUpDown Width="110" Value="{Binding ContextPostSeconds}" Minimum="0" Maximum="15" Increment="0.5" FormatString="0.0" />
+                    <TextBlock Text="s" Classes="mono-meta" VerticalAlignment="Center" />
+                  </StackPanel>
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="密集聊天合并间隔"
+                                     Description="范围 0 – 120 秒 · 严格模式下受话语密度保护"
+                                     IsDescriptionMonospace="True">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumericUpDown Width="110" Value="{Binding DenseChatMergeGapSeconds}" Minimum="0" Maximum="120" Increment="1" FormatString="0.0" />
+                    <TextBlock Text="s" Classes="mono-meta" VerticalAlignment="Center" />
+                  </StackPanel>
+                </controls:SettingRow>
+              </StackPanel>
+            </controls:SurfaceCard>
+          </StackPanel>
+
+          <!-- 组 2：衔接与成片复核 -->
+          <StackPanel Spacing="8">
+            <TextBlock Text="衔接与成片复核" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource text-tertiary}" Margin="4,0,0,0" />
+            <controls:SurfaceCard CardCornerRadius="14" ContentPadding="0">
+              <StackPanel>
+                <controls:SettingRow Title="最大停顿空窗"
+                                     Description="范围 0.3 – 10.0 秒 · 超出阈值的无声停顿自动收短"
+                                     IsDescriptionMonospace="True"
+                                     IsFirst="True">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumericUpDown Width="110" Value="{Binding MaxPauseSeconds}" Minimum="0.3" Maximum="10" Increment="0.1" FormatString="0.0" />
+                    <TextBlock Text="s" Classes="mono-meta" VerticalAlignment="Center" />
+                  </StackPanel>
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="复核识别引擎"
+                                     Description="排除聊天场景导出时，用于核验成片是否残留人声">
+                  <ComboBox Width="200"
+                            ItemsSource="{Binding AvailableSpeechModels}"
+                            SelectedItem="{Binding SelectedReviewModel}"
+                            ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="首尾淡入淡出"
+                                     Description="为成片开头和结尾添加 0.5 秒柔和淡化过渡">
+                  <ToggleSwitch IsChecked="{Binding EdgeFadeEnabled}" />
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="自适应音频过渡"
+                                     Description="切口音量相差越大，较响一侧的过渡越长。保留画面时长，音频会重新编码">
+                  <ToggleSwitch IsChecked="{Binding JoinFadeEnabled}" />
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="最短片段"
+                                     Description="短于此时长的独立片段会被丢弃。高频或低频占主导的短段按 1.5 倍筛选。设为 0 或选择精准原界可关闭">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <NumericUpDown Width="110" Value="{Binding MinExportClipSeconds}" Minimum="0" Maximum="30" Increment="0.5" FormatString="0.0" />
+                    <TextBlock Text="s" Classes="mono-meta" VerticalAlignment="Center" />
+                  </StackPanel>
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="自动生成场景节目单"
+                                     Description="随成片同步输出带精确时间戳的 .txt / .csv / .json">
+                  <ToggleSwitch IsChecked="{Binding GenerateProgramMenu}" />
+                </controls:SettingRow>
+              </StackPanel>
+            </controls:SurfaceCard>
+          </StackPanel>
+
+          <!-- 组 3：网络与代理 -->
+          <StackPanel Spacing="8">
+            <TextBlock Text="网络与代理" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource text-tertiary}" Margin="4,0,0,0" />
+            <controls:SurfaceCard CardCornerRadius="14" ContentPadding="0">
+              <StackPanel>
+                <controls:SettingRow Title="使用自定义代理下载模型"
+                                     Description="关闭时直连所选下载线路"
+                                     IsFirst="True">
+                  <ToggleSwitch IsChecked="{Binding ProxyEnabled}" />
+                </controls:SettingRow>
+
+                <controls:SettingRow Title="代理服务器地址"
+                                     Description="{Binding ProxyTestStatus}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox Width="210" Text="{Binding ProxyUrl}" IsEnabled="{Binding ProxyEnabled}"
+                             FontFamily="{StaticResource font-mono}" Watermark="http://127.0.0.1:7890" />
+                    <Button Content="测试连通性" Classes="mb-secondary sm" Height="32" Command="{Binding TestProxyCommand}" />
+                  </StackPanel>
+                </controls:SettingRow>
+              </StackPanel>
+            </controls:SurfaceCard>
+          </StackPanel>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+  </DockPanel>
+</UserControl>

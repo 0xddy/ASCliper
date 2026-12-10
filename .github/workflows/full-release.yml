@@ -1,0 +1,61 @@
+name: Full Windows Release
+run-name: Full Windows x64 · ${{ github.ref_name }} · ${{ github.run_number }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: full-windows-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test, publish Native AOT and verify Full ZIP
+        id: build
+        run: ./scripts/New-FullRelease.ps1 -OutputDirectory "$env:RUNNER_TEMP\full"
+
+      - name: Upload the ZIP and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_ZIP: ${{ steps.build.outputs.zip }}
+          FULL_SHA256: ${{ steps.build.outputs.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "full-$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          $notes = @(
+            "Windows x64 Full · Native AOT · FFmpeg 7.1.1 Shared"
+            ""
+            "解压后启动 ASCliper.App.exe。包含 App、Worker、CLI 及 CUDA 12、DirectML、Vulkan、CPU 后端。"
+            "模型请在应用内下载或导入。CUDA 加速需要兼容的驱动、CUDA 12 和 cuDNN 9 环境。"
+            ""
+            "Commit: $env:GITHUB_SHA"
+            "SHA-256: $env:FULL_SHA256"
+          )
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          $notes | Set-Content -LiteralPath $notesFile -Encoding utf8
+          gh release create $tag $env:FULL_ZIP --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "ASCliper Full Windows x64 · $tag" --notes-file $notesFile --latest
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release upload failed.' }
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          "[$tag]($url) · SHA-256 $env:FULL_SHA256" >> $env:GITHUB_STEP_SUMMARY

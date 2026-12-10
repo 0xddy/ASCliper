@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ASCliper.App.Controls"
+        xmlns:conv="using:ASCliper.App.Converters"
+        x:Class="ASCliper.App.Views.LanguageConfirmWindow"
+        Title="确认音频语言"
+        Icon="/Assets/ascliper.ico"
+        Width="430"
+        Height="270"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource surface-canvas}">
+
+  <Window.Resources>
+    <DataTemplate x:Key="EnumDisplayItemTemplate" x:DataType="x:Object">
+      <TextBlock Text="{Binding Converter={x:Static conv:EnumDisplayConverter.Instance}}" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+  </Window.Resources>
+
+  <Border Padding="20">
+    <controls:SurfaceCard CardCornerRadius="14" ContentPadding="20">
+      <StackPanel Spacing="14">
+        <TextBlock Text="确认素材主体语言" FontSize="15" FontWeight="Bold" Foreground="{StaticResource text-primary}" />
+
+        <Border Padding="12" CornerRadius="10"
+                Background="{StaticResource surface-sunken}"
+                BorderBrush="{StaticResource border-default}" BorderThickness="1">
+          <TextBlock x:Name="SummaryTextBlock" TextWrapping="Wrap"
+                     Foreground="{StaticResource text-secondary}" FontSize="12" LineHeight="18" />
+        </Border>
+
+        <StackPanel Spacing="6">
+          <TextBlock Text="主体语言" FontSize="12" FontWeight="Medium" Foreground="{StaticResource text-secondary}" />
+          <ComboBox x:Name="LanguageComboBox" HorizontalAlignment="Stretch"
+                    ItemTemplate="{StaticResource EnumDisplayItemTemplate}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+          <Button Content="取消" Classes="mb-secondary sm" Height="32" Padding="14,0" Click="OnCancelClick" />
+          <Button Content="确认并继续" Classes="mb-primary sm" Height="32" Padding="14,0" Click="OnConfirmClick" />
+        </StackPanel>
+      </StackPanel>
+    </controls:SurfaceCard>
+  </Border>
+</Window>

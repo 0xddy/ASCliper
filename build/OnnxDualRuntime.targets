@@ -1,0 +1,55 @@
+<Project>
+  <!--
+    Side-by-side native ONNX Runtime staging:
+    Avoids onnxruntime.dll collision between CUDA and DirectML packages by isolating
+    each provider's native binaries into dedicated subdirectories resolved at runtime
+    via NativeLibrary.SetDllImportResolver.
+    Stages for both Build ($(OutputPath)) and Publish ($(PublishDir)).
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Windows"
+                      ExcludeAssets="all"
+                      GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML"
+                      ExcludeAssets="all"
+                      GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <Target Name="StageOnnxNativeBackends" AfterTargets="Build">
+    <ItemGroup>
+      <_OnnxCudaNativeFiles Include="$(PkgMicrosoft_ML_OnnxRuntime_Gpu_Windows)\runtimes\win-x64\native\*.dll"
+                            Condition="Exists('$(PkgMicrosoft_ML_OnnxRuntime_Gpu_Windows)\runtimes\win-x64\native')" />
+      <_OnnxDirectMlNativeFiles Include="$(PkgMicrosoft_ML_OnnxRuntime_DirectML)\runtimes\win-x64\native\*.dll"
+                                Condition="Exists('$(PkgMicrosoft_ML_OnnxRuntime_DirectML)\runtimes\win-x64\native')" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(_OnnxCudaNativeFiles)"
+          DestinationFolder="$(OutputPath)runtimes\onnx-cuda"
+          SkipUnchangedFiles="true"
+          Condition="'@(_OnnxCudaNativeFiles)' != ''" />
+
+    <Copy SourceFiles="@(_OnnxDirectMlNativeFiles)"
+          DestinationFolder="$(OutputPath)runtimes\onnx-directml"
+          SkipUnchangedFiles="true"
+          Condition="'@(_OnnxDirectMlNativeFiles)' != ''" />
+  </Target>
+
+  <Target Name="StageOnnxNativeBackendsOnPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_OnnxCudaPublishFiles Include="$(PkgMicrosoft_ML_OnnxRuntime_Gpu_Windows)\runtimes\win-x64\native\*.dll"
+                             Condition="Exists('$(PkgMicrosoft_ML_OnnxRuntime_Gpu_Windows)\runtimes\win-x64\native')" />
+      <_OnnxDirectMlPublishFiles Include="$(PkgMicrosoft_ML_OnnxRuntime_DirectML)\runtimes\win-x64\native\*.dll"
+                                 Condition="Exists('$(PkgMicrosoft_ML_OnnxRuntime_DirectML)\runtimes\win-x64\native')" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(_OnnxCudaPublishFiles)"
+          DestinationFolder="$(PublishDir)runtimes\onnx-cuda"
+          SkipUnchangedFiles="true"
+          Condition="'@(_OnnxCudaPublishFiles)' != ''" />
+
+    <Copy SourceFiles="@(_OnnxDirectMlPublishFiles)"
+          DestinationFolder="$(PublishDir)runtimes\onnx-directml"
+          SkipUnchangedFiles="true"
+          Condition="'@(_OnnxDirectMlPublishFiles)' != ''" />
+  </Target>
+</Project>

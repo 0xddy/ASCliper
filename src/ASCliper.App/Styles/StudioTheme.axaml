@@ -1,0 +1,908 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ASCliper.App.Controls">
+
+  <!-- 方案 B「晨雾工坊 · Daylight Atelier」清透纯白 + 靛紫主题样式系统 -->
+
+  <!-- 全局基础窗口与文字 -->
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{StaticResource surface-canvas}" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+    <Setter Property="FontFamily" Value="{StaticResource font-sans}" />
+    <Setter Property="FontSize" Value="{StaticResource body-size}" />
+  </Style>
+
+  <!-- 排版工具类 -->
+  <Style Selector="TextBlock.title-page">
+    <Setter Property="FontSize" Value="{StaticResource title-page-size}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="TextBlock.title-panel">
+    <Setter Property="FontSize" Value="{StaticResource title-panel-size}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="FontSize" Value="{StaticResource label-size}" />
+    <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+  </Style>
+  <Style Selector="TextBlock.caption">
+    <Setter Property="FontSize" Value="{StaticResource caption-size}" />
+    <Setter Property="Foreground" Value="{StaticResource text-muted}" />
+  </Style>
+  <Style Selector="TextBlock.mono-value">
+    <Setter Property="FontFamily" Value="{StaticResource font-mono}" />
+    <Setter Property="FontSize" Value="{StaticResource mono-value-size}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="TextBlock.mono-meta">
+    <Setter Property="FontFamily" Value="{StaticResource font-mono}" />
+    <Setter Property="FontSize" Value="{StaticResource mono-meta-size}" />
+    <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+  </Style>
+
+  <!-- 标题栏窗口控制按钮（悬浮圆角方钮 34 × 34，贴合现代轻拟态风格） -->
+  <Style Selector="Button.caption-btn">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#FF64748B" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_CaptionBg"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.12" />
+            </Transitions>
+          </Border.Transitions>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.caption-btn controls|AppIcon">
+    <Setter Property="Foreground" Value="#FF64748B" />
+  </Style>
+  <Style Selector="Button.caption-btn:pointerover /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="#FFEEF2F7" />
+  </Style>
+  <Style Selector="Button.caption-btn:pointerover controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="Button.caption-btn:pressed /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="#FFE2E8F0" />
+  </Style>
+  <Style Selector="Button.caption-close:pointerover /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="{StaticResource danger-soft}" />
+  </Style>
+  <Style Selector="Button.caption-close:pointerover controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource danger}" />
+  </Style>
+  <Style Selector="Button.caption-close:pressed /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="{StaticResource danger-caption}" />
+  </Style>
+  <Style Selector="Button.caption-close:pressed controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource on-danger}" />
+  </Style>
+
+  <!-- 顶部居中胶囊导航项（RadioButton.nav-pill，预留上下阴影呼吸位避免底边裁切） -->
+  <Style Selector="RadioButton.nav-pill">
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#FF64748B" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="CornerRadius" Value="{StaticResource radius-full-corner}" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent" ClipToBounds="False">
+          <Border Name="PART_Bg"
+                  Height="32"
+                  Margin="0,3"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="Transparent"
+                  BorderThickness="1"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.nav-pill:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="RadioButton.nav-pill:pointerover /template/ Border#PART_Bg">
+    <Setter Property="Background" Value="#0A0F172A" />
+  </Style>
+  <Style Selector="RadioButton.nav-pill:checked">
+    <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="RadioButton.nav-pill:checked controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+  </Style>
+  <Style Selector="RadioButton.nav-pill:checked /template/ Border#PART_Bg">
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="BorderBrush" Value="#0F0F172A" />
+    <Setter Property="BoxShadow" Value="{StaticResource shadow-seg}" />
+  </Style>
+
+  <!-- 按钮体系 -->
+  <Style Selector="Button.mb-primary">
+    <Setter Property="Height" Value="{StaticResource control-lg}" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="Background" Value="{StaticResource primary-btn-gradient}" />
+    <Setter Property="Foreground" Value="{StaticResource on-accent}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="FontSize" Value="{StaticResource button-primary-size}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mb-primary /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource primary-btn-gradient}" />
+    <Setter Property="Foreground" Value="{StaticResource on-accent}" />
+    <Setter Property="BoxShadow" Value="{StaticResource shadow-primary}" />
+  </Style>
+  <Style Selector="Button.mb-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource primary-btn-gradient-hover}" />
+    <Setter Property="Foreground" Value="{StaticResource on-accent}" />
+  </Style>
+  <Style Selector="Button.mb-primary:disabled">
+    <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+  </Style>
+  <Style Selector="Button.mb-primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource primary-btn-gradient}" />
+    <Setter Property="Foreground" Value="{StaticResource on-accent}" />
+  </Style>
+  <Style Selector="Button.mb-primary controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource on-accent}" />
+  </Style>
+  <Style Selector="Button.mb-primary.sm">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+
+  <!-- 浅靛紫柔和高亮按钮（仅留 ASMR / 查看节目单 / 导入已有 AST） -->
+  <Style Selector="Button.mb-soft">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Background" Value="{StaticResource accent-tint}" />
+    <Setter Property="BorderBrush" Value="{StaticResource accent-line-soft}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mb-soft:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource accent-tint-hover}" />
+    <Setter Property="BorderBrush" Value="{StaticResource accent-line}" />
+    <Setter Property="Foreground" Value="{StaticResource accent-hover}" />
+  </Style>
+  <Style Selector="Button.mb-soft:disabled">
+    <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+  </Style>
+  <Style Selector="Button.mb-soft:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource accent-tint}" />
+    <Setter Property="BorderBrush" Value="{StaticResource accent-line-soft}" />
+    <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+  </Style>
+  <Style Selector="Button.mb-soft controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+  </Style>
+
+  <Style Selector="Button.mb-secondary">
+    <Setter Property="Height" Value="{StaticResource control}" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-control}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource radius-md-corner}" />
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+    <Setter Property="FontSize" Value="{StaticResource control-size}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mb-secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource fill-hover}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-strong}" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="Button.mb-secondary:disabled">
+    <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+  </Style>
+  <Style Selector="Button.mb-secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-control}" />
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+  </Style>
+  <Style Selector="Button.mb-secondary.sm">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+  <Style Selector="Button.mb-secondary.xs">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+
+  <Style Selector="Button.mb-danger">
+    <Setter Property="Height" Value="{StaticResource control}" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Background" Value="{StaticResource danger-bg}" />
+    <Setter Property="BorderBrush" Value="{StaticResource danger-line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource radius-md-corner}" />
+    <Setter Property="Foreground" Value="{StaticResource danger-ink}" />
+    <Setter Property="FontSize" Value="{StaticResource control-size}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mb-danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource danger-soft}" />
+    <Setter Property="BorderBrush" Value="{StaticResource danger-line}" />
+    <Setter Property="Foreground" Value="{StaticResource danger-ink}" />
+  </Style>
+  <Style Selector="Button.mb-danger.sm">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+
+  <Style Selector="Button.mb-link">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mb-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource fill-hover}" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="Button.mb-link:disabled">
+    <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+  </Style>
+  <Style Selector="Button.mb-link:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+  </Style>
+
+  <Style Selector="Button.mb-icon">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="{StaticResource surface-nav-well}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mb-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource fill-hover-strong}" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="Button.mb-icon:disabled">
+    <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+  </Style>
+  <Style Selector="Button.mb-icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource surface-nav-well}" />
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+  </Style>
+
+  <!-- 下拉菜单操作项按钮（与精修 ComboBoxItem 视觉保持一致） -->
+  <Style Selector="Button.menu-item-btn">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Foreground" Value="#FF334155" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.menu-item-btn /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector="Button.menu-item-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource fill-dropdown-hover}" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="Button.menu-item-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource accent-tint}" />
+    <Setter Property="Foreground" Value="{StaticResource accent}" />
+  </Style>
+  <Style Selector="Button.menu-item-btn:disabled">
+    <Setter Property="Opacity" Value="{StaticResource opacity-disabled}" />
+  </Style>
+  <Style Selector="Button.menu-item-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#FF334155" />
+  </Style>
+  <Style Selector="Button.menu-item-btn.menu-accent">
+    <Setter Property="Foreground" Value="{StaticResource accent-ink}" />
+  </Style>
+  <Style Selector="Button.menu-item-btn.menu-accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource accent-tint}" />
+    <Setter Property="Foreground" Value="{StaticResource accent-hover}" />
+  </Style>
+
+  <!-- 方案 B 分段控件（极浅冷白槽 + 纯白选中块 + 微投影） -->
+  <Style Selector="Border.seg-track">
+    <Setter Property="Background" Value="{StaticResource surface-well}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-default}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="RadioButton.seg-item">
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Bg"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.seg-item:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="RadioButton.seg-item:checked">
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="RadioButton.seg-item:checked /template/ Border#PART_Bg">
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="BoxShadow" Value="{StaticResource shadow-xs}" />
+  </Style>
+
+  <!-- 严格度可视化选择卡（State B，恒定高度与恒定描边厚度，切换零位移） -->
+  <Style Selector="RadioButton.strict-card">
+    <Setter Property="Height" Value="96" />
+    <Setter Property="Background" Value="{StaticResource surface-sunken}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-default}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Bg"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.strict-card controls|AppIcon.strict-icon">
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+  </Style>
+  <Style Selector="RadioButton.strict-card TextBlock.strict-title">
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+  </Style>
+  <Style Selector="RadioButton.strict-card TextBlock.strict-desc">
+    <Setter Property="Foreground" Value="{StaticResource text-tertiary}" />
+  </Style>
+  <Style Selector="RadioButton.strict-card:pointerover /template/ Border#PART_Bg">
+    <Setter Property="BorderBrush" Value="#FFCBD5E1" />
+  </Style>
+  <Style Selector="RadioButton.strict-card:checked /template/ Border#PART_Bg">
+    <Setter Property="Background" Value="#A6EEF2FF" />
+    <Setter Property="BorderBrush" Value="{StaticResource accent}" />
+    <Setter Property="BoxShadow" Value="0 1 4 #1A4F46E5" />
+  </Style>
+  <Style Selector="RadioButton.strict-card:checked controls|AppIcon.strict-icon">
+    <Setter Property="Foreground" Value="{StaticResource accent}" />
+  </Style>
+  <Style Selector="RadioButton.strict-card:checked TextBlock.strict-title">
+    <Setter Property="Foreground" Value="{StaticResource accent}" />
+  </Style>
+  <Style Selector="RadioButton.strict-card:checked TextBlock.strict-desc">
+    <Setter Property="Foreground" Value="{StaticResource text-secondary}" />
+  </Style>
+
+  <!-- 紧凑 Switches（34 × 19） -->
+  <Style Selector="ToggleSwitch">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Width="34" Height="19" Background="Transparent">
+          <Border Name="PART_Track"
+                  Background="#FFE2E6EF"
+                  BorderBrush="#FFD5DAE6"
+                  BorderThickness="1"
+                  CornerRadius="{StaticResource radius-full-corner}" />
+          <Canvas Name="PART_SwitchKnob" IsHitTestVisible="False">
+            <Panel Name="PART_MovingKnobs" IsVisible="False" />
+          </Canvas>
+          <Border Name="PART_Knob"
+                  Width="13" Height="13"
+                  Margin="3,0,0,0"
+                  CornerRadius="999"
+                  Background="#FFFFFFFF"
+                  BoxShadow="{StaticResource shadow-xs}"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Border#PART_Track">
+    <Setter Property="Background" Value="{StaticResource accent}" />
+    <Setter Property="BorderBrush" Value="{StaticResource accent}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Border#PART_Knob">
+    <Setter Property="RenderTransform" Value="translateX(15px)" />
+  </Style>
+
+  <!-- 输入框与数值框 -->
+  <Style Selector="TextBox">
+    <Setter Property="MinHeight" Value="{StaticResource control}" />
+    <Setter Property="Height" Value="{StaticResource control}" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Background" Value="{StaticResource surface-sunken}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-control}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+    <Setter Property="CaretBrush" Value="{StaticResource accent}" />
+    <Setter Property="SelectionBrush" Value="{StaticResource accent-line}" />
+    <Setter Property="SelectionForegroundBrush" Value="{StaticResource text-primary}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.sm">
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{StaticResource border-strong}" />
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+  </Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{StaticResource focus-ring}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+  </Style>
+  <Style Selector="TextBox:disabled">
+    <Setter Property="Foreground" Value="{StaticResource text-muted}" />
+  </Style>
+  <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource surface-well}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-subtle}" />
+  </Style>
+  <Style Selector="TextBox:disabled /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{StaticResource text-muted}" />
+  </Style>
+
+  <!-- 精修数值步进框（NumericUpDown + 紧凑上下步进器） -->
+  <Style Selector="TextBox.nud-input">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="10,0,6,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.nud-input /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="TextBox.nud-input:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.nud-input:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.nud-input:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="RepeatButton.nud-spin-btn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Foreground" Value="#FF64748B" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_BtnBg"
+                Background="{TemplateBinding Background}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RepeatButton.nud-spin-btn:pointerover /template/ Border#PART_BtnBg">
+    <Setter Property="Background" Value="{StaticResource fill-hover}" />
+  </Style>
+  <Style Selector="RepeatButton.nud-spin-btn:pointerover controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource accent}" />
+  </Style>
+  <Style Selector="RepeatButton.nud-spin-btn:pressed /template/ Border#PART_BtnBg">
+    <Setter Property="Background" Value="{StaticResource accent-tint}" />
+  </Style>
+  <Style Selector="RepeatButton.nud-spin-btn:pressed controls|AppIcon">
+    <Setter Property="Foreground" Value="{StaticResource accent-hover}" />
+  </Style>
+  <Style Selector="RepeatButton.nud-spin-btn:disabled">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+
+  <Style Selector="ButtonSpinner.nud-spinner">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Frame"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Border CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+            <Grid ColumnDefinitions="*,Auto">
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Grid.Column="0"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" />
+              <Border Grid.Column="1"
+                      Width="24"
+                      IsVisible="{TemplateBinding ShowButtonSpinner}"
+                      Background="Transparent"
+                      BorderBrush="{StaticResource border-default}"
+                      BorderThickness="1,0,0,0">
+                <Grid RowDefinitions="*,1,*">
+                  <RepeatButton Name="PART_IncreaseButton"
+                                Grid.Row="0"
+                                Classes="nud-spin-btn">
+                    <controls:AppIcon Width="8.5" Height="8.5"
+                                      Data="{StaticResource IconChevronUp}"
+                                      Foreground="#FF64748B"
+                                      StrokeThickness="2.1" />
+                  </RepeatButton>
+                  <Border Grid.Row="1" Background="{StaticResource border-divider}" />
+                  <RepeatButton Name="PART_DecreaseButton"
+                                Grid.Row="2"
+                                Classes="nud-spin-btn">
+                    <controls:AppIcon Width="8.5" Height="8.5"
+                                      Data="{StaticResource IconChevronDown}"
+                                      Foreground="#FF64748B"
+                                      StrokeThickness="2.1" />
+                  </RepeatButton>
+                </Grid>
+              </Border>
+            </Grid>
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="NumericUpDown">
+    <Setter Property="MinHeight" Value="{StaticResource control}" />
+    <Setter Property="Height" Value="{StaticResource control}" />
+    <Setter Property="Background" Value="{StaticResource surface-sunken}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-control}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{StaticResource text-primary}" />
+    <Setter Property="FontFamily" Value="{StaticResource font-mono}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ButtonSpinner Name="PART_Spinner"
+                       Classes="nud-spinner"
+                       Background="{TemplateBinding Background}"
+                       BorderBrush="{TemplateBinding BorderBrush}"
+                       BorderThickness="{TemplateBinding BorderThickness}"
+                       CornerRadius="{TemplateBinding CornerRadius}"
+                       AllowSpin="{TemplateBinding AllowSpin}"
+                       ShowButtonSpinner="{TemplateBinding ShowButtonSpinner}"
+                       ButtonSpinnerLocation="{TemplateBinding ButtonSpinnerLocation}">
+          <TextBox Name="PART_TextBox"
+                   Classes="nud-input"
+                   AcceptsReturn="False"
+                   TextWrapping="NoWrap"
+                   Foreground="{TemplateBinding Foreground}"
+                   FontFamily="{TemplateBinding FontFamily}"
+                   FontSize="{TemplateBinding FontSize}"
+                   FontWeight="{TemplateBinding FontWeight}"
+                   TextAlignment="{TemplateBinding TextAlignment}"
+                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                   Watermark="{TemplateBinding Watermark}"
+                   IsReadOnly="{TemplateBinding IsReadOnly}"
+                   InnerLeftContent="{TemplateBinding InnerLeftContent}"
+                   InnerRightContent="{TemplateBinding InnerRightContent}" />
+        </ButtonSpinner>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="NumericUpDown:pointerover /template/ ButtonSpinner#PART_Spinner /template/ Border#PART_Frame">
+    <Setter Property="BorderBrush" Value="{StaticResource accent-line}" />
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+  </Style>
+  <Style Selector="NumericUpDown:focus-within /template/ ButtonSpinner#PART_Spinner /template/ Border#PART_Frame">
+    <Setter Property="BorderBrush" Value="{StaticResource accent}" />
+    <Setter Property="Background" Value="{StaticResource surface-panel}" />
+    <Setter Property="BoxShadow" Value="{StaticResource shadow-focus-accent}" />
+  </Style>
+  <Style Selector="NumericUpDown:disabled">
+    <Setter Property="Foreground" Value="{StaticResource text-muted}" />
+  </Style>
+  <Style Selector="NumericUpDown:disabled /template/ ButtonSpinner#PART_Spinner /template/ Border#PART_Frame">
+    <Setter Property="Background" Value="{StaticResource surface-well}" />
+    <Setter Property="BorderBrush" Value="{StaticResource border-subtle}" />
+  </Style>
+
+  <!-- ComboBox 与 ComboBoxItem 已在 Components.axaml 中通过独立 ControlTheme 完整接管 -->
+
+  <!-- 进度条 -->
+  <Style Selector="ProgressBar.mb-bar">
+    <Setter Property="Height" Value="5" />
+    <Setter Property="MinHeight" Value="5" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="100" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Background" Value="{StaticResource border-subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource accent}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <Border Name="PART_Indicator"
+                  Background="{TemplateBinding Foreground}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  HorizontalAlignment="Left" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- ==================== 极简悬浮胶囊滚动条（ScrollViewer & ScrollBar） ==================== -->
+  <Style Selector="ScrollViewer">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="IsScrollInertiaEnabled" Value="True" />
+    <Setter Property="AllowAutoHide" Value="True" />
+  </Style>
+
+  <Style Selector="RepeatButton.sb-track-btn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ScrollBar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Transitions" Value="{x:Null}" />
+  </Style>
+
+  <!-- 纵向滚动条 -->
+  <Style Selector="ScrollBar:vertical">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="MinWidth" Value="12" />
+    <Setter Property="Padding" Value="0,6" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                Padding="{TemplateBinding Padding}">
+          <Track Name="PART_Track"
+                 Minimum="{TemplateBinding Minimum}"
+                 Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 ViewportSize="{TemplateBinding ViewportSize}"
+                 Orientation="{TemplateBinding Orientation}"
+                 IsDirectionReversed="True">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_PageUpButton" Classes="sb-track-btn" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_PageDownButton" Classes="sb-track-btn" />
+            </Track.IncreaseButton>
+            <Thumb Name="thumb" MinHeight="36" Cursor="Hand" HorizontalAlignment="Stretch">
+              <Thumb.Template>
+                <ControlTemplate>
+                  <Border Background="Transparent" Padding="2,0">
+                    <Border Name="PART_Pill"
+                            Width="5"
+                            HorizontalAlignment="Right"
+                            CornerRadius="999"
+                            Background="#FFCBD5E1">
+                      <Border.Transitions>
+                        <Transitions>
+                          <DoubleTransition Property="Width" Duration="0:0:0.12" />
+                          <BrushTransition Property="Background" Duration="0:0:0.12" />
+                        </Transitions>
+                      </Border.Transitions>
+                    </Border>
+                  </Border>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb#thumb /template/ Border#PART_Pill">
+    <Setter Property="Width" Value="7.5" />
+    <Setter Property="Background" Value="#FF94A3B8" />
+  </Style>
+  <Style Selector="ScrollBar:vertical /template/ Thumb#thumb:pressed /template/ Border#PART_Pill">
+    <Setter Property="Width" Value="7.5" />
+    <Setter Property="Background" Value="#FF6366F1" />
+  </Style>
+
+  <!-- 横向滚动条（时间轴缩放等场景） -->
+  <Style Selector="ScrollBar:horizontal">
+    <Setter Property="Height" Value="12" />
+    <Setter Property="MinHeight" Value="12" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                Padding="{TemplateBinding Padding}">
+          <Track Name="PART_Track"
+                 Minimum="{TemplateBinding Minimum}"
+                 Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 ViewportSize="{TemplateBinding ViewportSize}"
+                 Orientation="{TemplateBinding Orientation}"
+                 IsDirectionReversed="False">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_PageUpButton" Classes="sb-track-btn" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_PageDownButton" Classes="sb-track-btn" />
+            </Track.IncreaseButton>
+            <Thumb Name="thumb" MinWidth="36" Cursor="Hand" VerticalAlignment="Stretch">
+              <Thumb.Template>
+                <ControlTemplate>
+                  <Border Background="Transparent" Padding="0,2">
+                    <Border Name="PART_Pill"
+                            Height="5"
+                            VerticalAlignment="Bottom"
+                            CornerRadius="999"
+                            Background="#FFCBD5E1">
+                      <Border.Transitions>
+                        <Transitions>
+                          <DoubleTransition Property="Height" Duration="0:0:0.12" />
+                          <BrushTransition Property="Background" Duration="0:0:0.12" />
+                        </Transitions>
+                      </Border.Transitions>
+                    </Border>
+                  </Border>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:horizontal:pointerover /template/ Thumb#thumb /template/ Border#PART_Pill">
+    <Setter Property="Height" Value="7.5" />
+    <Setter Property="Background" Value="#FF94A3B8" />
+  </Style>
+  <Style Selector="ScrollBar:horizontal /template/ Thumb#thumb:pressed /template/ Border#PART_Pill">
+    <Setter Property="Height" Value="7.5" />
+    <Setter Property="Background" Value="#FF6366F1" />
+  </Style>
+
+</Styles>

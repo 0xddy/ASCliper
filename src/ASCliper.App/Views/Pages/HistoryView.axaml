@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ASCliper.App.ViewModels"
+             xmlns:models="using:ASCliper.Core.Models"
+             xmlns:controls="using:ASCliper.App.Controls"
+             x:Class="ASCliper.App.Views.Pages.HistoryView"
+             x:DataType="vm:MainWindowViewModel"
+             x:Name="HistoryPageRoot">
+
+  <DockPanel Background="{StaticResource surface-canvas}">
+
+    <!-- 吸顶页头 -->
+    <Border DockPanel.Dock="Top"
+            Background="{StaticResource surface-canvas}"
+            BorderBrush="{StaticResource border-default}"
+            BorderThickness="0,0,0,1"
+            Padding="24,18,24,14">
+      <Grid MaxWidth="960" HorizontalAlignment="Stretch" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Column="0" Spacing="3">
+          <TextBlock Text="导出记录" Classes="title-page" />
+          <TextBlock Text="已导出的成片与同步时间戳节目单" Classes="caption" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="清空记录" Classes="mb-secondary sm"
+                IsVisible="{Binding HasHistory}"
+                Command="{Binding ClearHistoryCommand}"
+                VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <Border Padding="24,20,24,44">
+        <StackPanel MaxWidth="960" HorizontalAlignment="Stretch" Spacing="16">
+
+          <!-- 空态 -->
+          <controls:SurfaceCard IsVisible="{Binding !HasHistory}"
+                                CardCornerRadius="14"
+                                ContentPadding="40">
+            <StackPanel Spacing="6" HorizontalAlignment="Center">
+              <TextBlock Text="暂无导出记录" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource text-primary}" HorizontalAlignment="Center" />
+              <TextBlock Text="完成场景筛选并导出成片后，生成的文件路径与节目单会自动记录在这里" Classes="caption" HorizontalAlignment="Center" />
+            </StackPanel>
+          </controls:SurfaceCard>
+
+          <!-- 历史条目列表 -->
+          <ItemsControl ItemsSource="{Binding HistoryItems}" IsVisible="{Binding HasHistory}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:JobExecutionReport">
+                <controls:SurfaceCard Margin="0,0,0,10" CardCornerRadius="14" ContentPadding="16">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Spacing="5" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding OutputPath}" FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource text-primary}"
+                                   MaxWidth="560" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <controls:StatusBadge Text="已完成" Tone="Accent" />
+                      </StackPanel>
+                      <TextBlock Classes="mono-meta">
+                        <Run Text="成片时长 " />
+                        <Run Text="{Binding OutputDurationSeconds, StringFormat={}{0:0.0}s}" />
+                        <Run Text="  ·  质检：" />
+                        <Run Text="{Binding SpeechReviewStatus}" />
+                      </TextBlock>
+                    </StackPanel>
+
+                    <Button Grid.Column="1" Content="定位文件" Classes="mb-secondary sm" VerticalAlignment="Center"
+                            Command="{Binding #HistoryPageRoot.((vm:MainWindowViewModel)DataContext).SelectHistoryFileCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Content="打开目录" Classes="mb-link" VerticalAlignment="Center"
+                            Command="{Binding #HistoryPageRoot.((vm:MainWindowViewModel)DataContext).OpenHistoryFolderCommand}"
+                            CommandParameter="{Binding}" />
+                  </Grid>
+                </controls:SurfaceCard>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+  </DockPanel>
+</UserControl>
