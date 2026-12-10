@@ -7,7 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ASCliper.App\ASCliper.App.csproj" />
     <!-- The integration tests launch the actual Worker process. Build it before starting the test host. -->
-    <ProjectReference Include="..\..\src\ASCliper.Worker\ASCliper.Worker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\ASCliper.Worker\ASCliper.Worker.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\..\src\ASCliper.Core\ASCliper.Core.csproj" />
     <ProjectReference Include="..\..\src\ASCliper.Inference\ASCliper.Inference.csproj" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
