@@ -70,16 +70,26 @@ dotnet run --project src/ASCliper.App
 
 打开 [Full Windows Release](https://github.com/0xddy/ASCliper/actions/workflows/full-release.yml)，选择 **Run workflow**，保留默认分支 `main` 并运行。每次运行使用所选分支触发时的提交，普通推送不会发布。重新运行旧任务仍会使用旧提交，编译最新代码请从工作流页面发起新运行。
 
-工作流在 Windows x64 上安装 .NET 10，下载并校验 FFmpeg 7.1.1 Shared，运行测试，使用 Native AOT 编译 App、Worker 和 CLI，最后校验压缩包并发布到 [Releases](https://github.com/0xddy/ASCliper/releases/latest)。版本标签格式为 `full-运行编号.尝试编号`。每次只上传一个 `ASCliper-full-win-x64-native.zip`，Release 说明提供提交号与 ZIP 的 SHA-256。使用 GitHub 自动签发的 `GITHUB_TOKEN`，无需配置个人令牌。
+工作流在 Windows x64 上安装 .NET 10，校验 FFmpeg 7.1.1 Shared，运行测试并以 Native AOT 编译 App、Worker 和 CLI。随后在独立的打包任务中核对程序和模型，按每卷最多 1,900 MiB 生成 7z 分卷，执行完整解压测试，最后发布到 [Releases](https://github.com/0xddy/ASCliper/releases/latest)。标签为 `full-运行编号.尝试编号`，发布说明列出提交号和每卷 SHA-256。使用 GitHub 自动签发的 `GITHUB_TOKEN`，无需配置个人令牌。
 
-解压后运行 `ASCliper.App.exe`。Full 版包含 FFmpeg 和 CUDA 12、DirectML、Vulkan、CPU 推理后端。模型在应用内下载或导入。使用 CUDA 需另备兼容的 NVIDIA 驱动、CUDA 12 和 cuDNN 9。打包目录与本机运行目录隔离，保留空的模型、输出与数据目录，不带个人数据。
+下载同一版本的全部 `ASCliper-Full.7z.001`、`.002` 等分卷并放在同一目录，用 7-Zip 打开 `.001` 解压。运行 `ASCliper/ASCliper.App.exe`。离线包内置 Whisper large-v3、Silero VAD、AST AudioSet 和 CLAP 的默认分析权重，含 FFmpeg 和 CUDA 12、DirectML、Vulkan、CPU 后端。使用 CUDA 需另备兼容的 NVIDIA 驱动、CUDA 12 和 cuDNN 9。可选的 Whisper Turbo、Qwen 语音识别和对齐模型可在应用内下载。
 
-### 本地生成同款 ZIP
+模型来源、固定版本、大小和校验值见 [模型清单](scripts/offline-models.json)，许可信息见 [模型说明](docs/model-licenses/README.md)。Actions 按清单内容缓存权重，每次验证所有文件的大小和 SHA-256。首次运行或缓存过期时从上游下载，清单变更时复用仍匹配的文件。验证失败会中止发布。打包只取清单指定的文件，不包含个人配置、素材或分析缓存。
+
+### 本地生成程序 ZIP 和离线分卷
 
 在装有 .NET 10 SDK、Visual Studio C++ 桌面开发工具链、Windows SDK 和 PowerShell 7.2+ 的 Windows x64 环境执行以下命令。每次在 `dist/releases/` 下单独生成一个目录，终端会输出 ZIP 路径和校验值。
 
 ```powershell
 pwsh -File ./scripts/New-FullRelease.ps1
+```
+
+需要离线分卷时安装 7-Zip，将下方的 `$zip` 设为上一步输出的程序 ZIP 路径。输出目录应使用新目录。
+
+```powershell
+$zip = (Get-ChildItem ./dist/releases/*/ASCliper-full-win-x64-native.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+./scripts/Get-OfflineModels.ps1 -CacheDirectory .model-cache
+./scripts/New-OfflineVolumes.ps1 -ProgramZip $zip -ProgramSha256 (Get-FileHash $zip).Hash -CacheDirectory .model-cache -OutputDirectory "./dist/offline-$(Get-Date -Format yyyyMMdd-HHmmss)" -SevenZip "$env:ProgramFiles/7-Zip/7z.exe"
 ```
 
 ### 其他打包选项

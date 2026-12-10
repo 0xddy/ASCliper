@@ -1,0 +1,56 @@
+[
+  {
+    "path": "ast/config.json",
+    "size": 26792,
+    "sha256": "49d0dce922da23685787c73a874d9b1ffa97297f8cc4dc0a4e8bef219725e44d",
+    "url": "https://huggingface.co/Xenova/ast-finetuned-audioset-10-10-0.4593/resolve/249a1fbf0286b40e7f1ed687a8ae396997bf7dc6/config.json"
+  },
+  {
+    "path": "ast/preprocessor_config.json",
+    "size": 297,
+    "sha256": "8d04ba5a9c6fca5d39d0de2b1fd05ecf79deb589fbba279728bbebac39934231",
+    "url": "https://huggingface.co/Xenova/ast-finetuned-audioset-10-10-0.4593/resolve/249a1fbf0286b40e7f1ed687a8ae396997bf7dc6/preprocessor_config.json"
+  },
+  {
+    "path": "ast/onnx/model.onnx",
+    "size": 346754297,
+    "sha256": "6ff353b1e809da25f900b54494fd4ac12a6fc7db1e25195e238f21be125bb4bd",
+    "url": "https://huggingface.co/Xenova/ast-finetuned-audioset-10-10-0.4593/resolve/249a1fbf0286b40e7f1ed687a8ae396997bf7dc6/onnx/model.onnx"
+  },
+  {
+    "path": "clap/merges.txt",
+    "size": 456318,
+    "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5",
+    "url": "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/c28f2883575e590e04d3146ff0713c2448d691ba/merges.txt"
+  },
+  {
+    "path": "clap/vocab.json",
+    "size": 798293,
+    "sha256": "ed19656ea1707df69134c4af35c8ceda2cc9860bf2c3495026153a133670ab5e",
+    "url": "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/c28f2883575e590e04d3146ff0713c2448d691ba/vocab.json"
+  },
+  {
+    "path": "clap/onnx/audio_model.onnx",
+    "size": 117528416,
+    "sha256": "a1c2b43c44f71e0fa841a4b86700886c199bf87699ea45632c4d831bc6c88957",
+    "url": "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/c28f2883575e590e04d3146ff0713c2448d691ba/onnx/audio_model.onnx"
+  },
+  {
+    "path": "clap/onnx/text_model.onnx",
+    "size": 501513769,
+    "sha256": "6df7c51f2d78e236a03f2b816e613d538c815639d13644fe7c2124f439da9648",
+    "url": "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/c28f2883575e590e04d3146ff0713c2448d691ba/onnx/text_model.onnx"
+  },
+  {
+    "path": "silero-vad/silero_vad.onnx",
+    "size": 2243022,
+    "sha256": "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808",
+    "url": "https://huggingface.co/onnx-community/silero-vad/resolve/e71cae966052b992a7eca6b17738916ce0eca4ec/onnx/model.onnx"
+  },
+  {
+    "path": "whisper-large-v3/ggml-large-v3.bin",
+    "size": 3095033483,
+    "sha256": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
+    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin"
+  }
+]
