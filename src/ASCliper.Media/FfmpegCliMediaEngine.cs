@@ -16,6 +16,7 @@ namespace ASCliper.Media;
 /// </summary>
 public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalysisExtractor, IMediaExporter, IMediaDecodeValidator
 {
+    internal const string VideoCopyRequiresShared = "视频无损快切需要 FFmpeg 7.1 Shared DLL。请安装共享运行库，或选择「逐帧精切」后导出（CLI 使用 --precise）。";
     private readonly string? _configuredExecutablePath;
 
     public FfmpegCliMediaEngine(string? configuredExecutablePath = null)
@@ -167,6 +168,8 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
     {
         if (keepIntervals.Count == 0)
             throw new InvalidOperationException("没有可导出的片段。");
+        if (inspection.HasVideo && settings.VideoCutMode == VideoCutMode.Copy)
+            throw new InvalidOperationException(VideoCopyRequiresShared);
 
         var dir = Path.GetDirectoryName(destinationPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -178,6 +181,8 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
 
         // 单段且无淡化且源编码时直接走无损包复制
         var useStreamCopyAudio = !inspection.HasVideo && !reencodeAudio && keepIntervals.Count == 1;
+        var audioStartUs = inspection.HasVideo || useStreamCopyAudio
+            ? await ReadAudioStartMicrosecondsAsync(ffmpegExe, inspection.InputPath, cancellationToken) : 0L;
         var audioEncoder = ResolveAudioEncoder(inspection, settings);
         string? filterFile = null;
         try
@@ -185,11 +190,11 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
             if (!useStreamCopyAudio)
             {
                 filterFile = Path.Combine(Path.GetTempPath(), $"ascliper-{Guid.NewGuid():N}.ffgraph");
-                var graph = BuildFilterComplex(inspection, keepIntervals, settings, totalDuration);
+                var graph = BuildFilterComplex(inspection, keepIntervals, settings, totalDuration, audioStartUs);
                 await File.WriteAllTextAsync(filterFile, graph, cancellationToken);
             }
             return await ExportWithEncodersAsync(inspection, keepIntervals, destinationPath, settings, ffmpegExe,
-                audioEncoder, totalDuration, filterFile, cancellationToken, onProgress);
+                audioEncoder, totalDuration, filterFile, audioStartUs, cancellationToken, onProgress);
         }
         finally
         {
@@ -200,7 +205,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
     private static async Task<MediaExportResult> ExportWithEncodersAsync(
         MediaInspection inspection, IReadOnlyList<TimeInterval> keepIntervals, string destinationPath,
         ClipSettings settings, string ffmpegExe, string audioEncoder, double totalDuration,
-        string? filterFile, CancellationToken cancellationToken, Action<string, double>? onProgress)
+        string? filterFile, long audioStartUs, CancellationToken cancellationToken, Action<string, double>? onProgress)
     {
         var useStreamCopyAudio = filterFile is null;
         var tryEncoders = inspection.HasVideo
@@ -217,7 +222,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
             {
                 var iv = keepIntervals[0];
                 args.AddRange([
-                    "-ss", FormatSec(iv.Start), "-to", FormatSec(iv.End),
+                    "-ss", (iv.Start + audioStartUs / 1e6).ToString("0.######", CultureInfo.InvariantCulture), "-t", FormatSec(iv.Duration),
                     "-vn", "-map", "0:a:0", "-c:a", "copy", destinationPath
                 ]);
             }
@@ -226,7 +231,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
                 args.AddRange(["-filter_complex_script", filterFile!]);
                 if (inspection.HasVideo)
                 {
-                    args.AddRange(["-map", "[vout]", "-map", "[aout]", "-fps_mode:v", "vfr"]);
+                    args.AddRange(["-map", "[vout]", "-map", "[aout]", "-fps_mode:v", "passthrough", "-enc_time_base:v", "filter"]);
                     AppendVideoEncoderArgs(args, videoEncoder);
                 }
                 else
@@ -276,7 +281,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
         var script = Path.Combine(Path.GetTempPath(), $"ascliper-{Guid.NewGuid():N}.ffgraph");
         try
         {
-            var graph = BuildFilterComplex(source with { HasVideo = false }, intervals, settings, total, normalizeAudioStart: true);
+            var graph = BuildFilterComplex(source with { HasVideo = false }, intervals, settings, total);
             await File.WriteAllTextAsync(script, graph, ct);
             var args = new List<string> { "-y", "-hide_banner", "-v", "error", "-vn", "-sn", "-dn", "-i", source.InputPath,
                 "-i", copiedVideo, "-filter_complex_script", script, "-map", "1:v:0", "-map", "[aout]", "-c:v", "copy" };
@@ -400,7 +405,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
         MediaInspection inspection,
         IReadOnlyList<TimeInterval> keepIntervals,
         ClipSettings settings,
-        double totalDuration, bool normalizeAudioStart = false)
+        double totalDuration, long audioStartUs = 0)
     {
         var sb = new StringBuilder();
         var joinFade = settings.JoinFadeEnabled ? PauseCompressor.EffectiveJoinFadeSeconds(settings) : 0.0;
@@ -412,9 +417,10 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
             var segDur = iv.Duration;
 
             // 音频裁剪与时间基归零
-            sb.Append("[0:a:0]");
-            if (normalizeAudioStart) sb.Append("asetpts=PTS-STARTPTS,");
-            sb.Append($"atrim=start={FormatSec(iv.Start)}:end={FormatSec(iv.End)},asetpts=PTS-STARTPTS");
+            var firstSample = (long)Math.Round(iv.Start * inspection.SampleRate);
+            var endSample = (long)Math.Round(iv.End * inspection.SampleRate);
+            sb.Append(CultureInfo.InvariantCulture,
+                $"[0:a:0]atrim=start_sample={firstSample}:end_sample={endSample},asettb=1/sr,asetpts=N");
 
             // 对最终切口两侧分别施加平滑包络，不叠加、挪动或引入被剪掉的声音。
             if (joinFade > 0 && keepIntervals.Count > 1)
@@ -448,7 +454,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
         }
 
         if (inspection.HasVideo)
-            AppendVideoTimeline(sb, inspection.VideoStreamIndex!.Value, keepIntervals);
+            AppendVideoTimeline(sb, inspection.VideoStreamIndex!.Value, keepIntervals, audioStartUs);
 
         // 成片首尾淡化（单段同样生效，最多占首尾段 1/4 且受空窗约束）
         sb.Append("[acat]");
@@ -470,7 +476,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
 
     // Map source frames directly onto the joined audio clock. Rounding at a cut can
     // move a frame by one display interval, but cannot shift any subsequent cut.
-    private static void AppendVideoTimeline(StringBuilder graph, int videoStream, IReadOnlyList<TimeInterval> intervals)
+    private static void AppendVideoTimeline(StringBuilder graph, int videoStream, IReadOnlyList<TimeInterval> intervals, long audioStartUs)
     {
         var starts = new long[intervals.Count];
         var ends = new long[intervals.Count];
@@ -479,8 +485,8 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
         long outputTime = 0;
         for (var i = 0; i < intervals.Count; i++)
         {
-            starts[i] = (long)Math.Round(intervals[i].Start * 1_000_000);
-            ends[i] = (long)Math.Round(intervals[i].End * 1_000_000);
+            starts[i] = audioStartUs + (long)Math.Round(intervals[i].Start * 1_000_000);
+            ends[i] = audioStartUs + (long)Math.Round(intervals[i].End * 1_000_000);
             removed[i] = starts[i] - outputTime;
             outputTime += ends[i] - starts[i];
             if (i > 0 && starts[i] < ends[i - 1]) ordered = false;
@@ -504,7 +510,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
             if (first == last)
             {
                 graph.Append(CultureInfo.InvariantCulture,
-                    $"if(between(PTS,{starts[first]},{ends[first] - 1}),PTS-{removed[first]},-1)");
+                    $"if(between(PTS,{starts[first]},{ends[first] - 1}),PTS-({removed[first]}),-1)");
                 return;
             }
             var mid = first + (last - first + 1) / 2;
@@ -631,6 +637,22 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
         var hash = await SHA256.HashDataAsync(fs, ct);
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
+
+    // Measure the first decoded sample on the same rebased clock used by FFmpeg's
+    // filters and seeks. Container start_time alone cannot account for delayed audio.
+    public static async Task<long> ReadAudioStartMicrosecondsAsync(string exe, string inputPath, CancellationToken ct)
+    {
+        var (code, log) = await RunFfmpegAsync(exe, ["-hide_banner", "-nostats", "-v", "info",
+            "-i", inputPath, "-map", "0:a:0", "-af", "asettb=1/1000000,ashowinfo",
+            "-frames:a", "1", "-f", "null", "-"], ct);
+        var match = FirstAudioPtsRegex().Match(log);
+        if (code != 0 || !match.Success)
+            throw new InvalidDataException("无法读取首个音频样本的时间戳。");
+        return long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+    }
+
+    [GeneratedRegex(@"\[Parsed_ashowinfo_[^\]]+\]\s+n:0\s+pts:(-?\d+)")]
+    private static partial Regex FirstAudioPtsRegex();
 
     private static string FormatSec(double seconds) =>
         Math.Max(0.0, seconds).ToString("0.######", CultureInfo.InvariantCulture);

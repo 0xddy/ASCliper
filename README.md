@@ -70,6 +70,7 @@ ASCliper 内置 **38 类**场景标签（24 类 ASMR 触发音 + 13 类常见非
   - 音频支持 **保持原格式**、**FLAC 无损**、**32-bit Float WAV (RF64)**、**AAC**。
 - **自适应音频过渡**（默认开启）：
   - 根据切口前后各 180ms 的音量差自动决定淡化时长（音量相近约 18ms，差异明显时较响一侧最长 300ms），避免突兀跳切且**不缩短成片时长**。
+  - 立体声片段在详情中显示明显的「偏左耳」或「偏右耳」。切口从一侧转到另一侧时，两侧各自淡化，声像完全反转时最长各 120ms，保留原声道。已有分析缓存可直接使用接缝淡化，重新分析后可看到片段声像标记。
   - 开启时仅音频重新编码，「无损快切」仍保留原视频画面不重编码。
 - **最短片段过滤**（默认 `3` 秒）：
   - 自动过滤孤立短段、连续碎片和长段边缘的零碎片段；高频或低频占主导（≥80% 有声帧）的短段阈值自动提高到 1.5 倍；压缩静音与对齐关键帧后会再次检查。
@@ -141,6 +142,9 @@ ASCliper 内置 **38 类**场景标签（24 类 ASMR 触发音 + 13 类常见非
 
 # 2. 按指定场景导出成片（支持 --min-clip 设定最短片段秒数、--no-join-fade 关闭自适应过渡）
 .\ASCliper.Cli.exe export scene-analysis.json --out .\output --keep EarCleaning,EarLicking,BreathMoan --min-clip 3
+
+# 仅安装独立 ffmpeg.exe 时，视频导出使用 --precise；无损视频快切需要 FFmpeg 7.1 Shared DLL。
+.\ASCliper.Cli.exe export scene-analysis.json --out .\output --precise
 ```
 
 ---

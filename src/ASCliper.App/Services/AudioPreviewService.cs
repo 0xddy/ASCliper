@@ -239,12 +239,15 @@ public sealed class WindowsSegmentAudioPreviewService : IAudioPreviewService
         psi.ArgumentList.Add("error");
         psi.ArgumentList.Add("-y");
         psi.ArgumentList.Add("-ss");
-        psi.ArgumentList.Add(startSeconds.ToString("0.###", CultureInfo.InvariantCulture));
+        var audioStartUs = await ASCliper.Media.FfmpegCliMediaEngine.ReadAudioStartMicrosecondsAsync(ffmpegExe, inputPath, ct);
+        psi.ArgumentList.Add((startSeconds + audioStartUs / 1e6).ToString("0.######", CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("-i");
         psi.ArgumentList.Add(inputPath);
         psi.ArgumentList.Add("-t");
         psi.ArgumentList.Add(durationSeconds.ToString("0.###", CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("-vn");
+        psi.ArgumentList.Add("-map");
+        psi.ArgumentList.Add("0:a:0");
         psi.ArgumentList.Add("-ac");
         psi.ArgumentList.Add("2");
         psi.ArgumentList.Add("-ar");

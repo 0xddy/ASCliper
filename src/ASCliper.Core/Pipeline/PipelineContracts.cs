@@ -59,7 +59,12 @@ public sealed record SceneExportRequest(
     SceneAnalysisResult Analysis,
     SceneExportSelection Selection,
     string OutputDirectory,
-    ClipSettings Settings);
+    ClipSettings Settings,
+    Guid? StagingId = null)
+{
+    public static string StagingPath(string outputDirectory, Guid id) =>
+        Path.Combine(outputDirectory, $".staging-{id:N}");
+}
 
 /// <summary>
 /// 阶段 A：全片场景智能分析管线（输出结果可缓存并反复用于多方案导出）。

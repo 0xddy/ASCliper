@@ -14,6 +14,7 @@ public sealed class OnnxSileroVadDetector : IVadDetector
 {
     private const int SampleRate = 16000;
     private const int WindowSize = 512;
+    private const int ContextSize = 64;
 
     private readonly string _modelPath;
     private InferenceSession? _session;
@@ -61,14 +62,14 @@ public sealed class OnnxSileroVadDetector : IVadDetector
         var probs = new List<float>(totalChunks);
 
         // 预分配并复用输入 OrtValue 与直接 Span 读取，避免长视频 60 万+ 次迭代产生海量托管堆分配
-        var chunkBuffer = new float[WindowSize];
+        var chunkBuffer = new float[ContextSize + WindowSize];
         var state = new float[2 * 1 * 128];
         var srBuffer = new long[] { SampleRate };
 
         using var runOptions = new RunOptions();
-        using var inputOrt = OrtValue.CreateTensorValueFromMemory(chunkBuffer, [1L, WindowSize]);
+        using var inputOrt = OrtValue.CreateTensorValueFromMemory(chunkBuffer, [1L, chunkBuffer.Length]);
         using var stateOrt = OrtValue.CreateTensorValueFromMemory(state, [2L, 1L, 128L]);
-        using var srOrt = OrtValue.CreateTensorValueFromMemory(srBuffer, [1L]);
+        using var srOrt = OrtValue.CreateTensorValueFromMemory(srBuffer, []);
 
         string[] inputNames = ["input", "state", "sr"];
         OrtValue[] inputValues = [inputOrt, stateOrt, srOrt];
@@ -87,10 +88,12 @@ public sealed class OnnxSileroVadDetector : IVadDetector
         {
             cancellationToken.ThrowIfCancellationRequested();
             var take = Math.Min(WindowSize, samples.Length - offset);
-            samples.Slice(offset, take).CopyTo(chunkBuffer);
+            if (offset > 0)
+                samples.Slice(offset - ContextSize, ContextSize).CopyTo(chunkBuffer);
+            samples.Slice(offset, take).CopyTo(chunkBuffer.AsSpan(ContextSize));
             if (take < WindowSize)
             {
-                Array.Clear(chunkBuffer, take, WindowSize - take);
+                chunkBuffer.AsSpan(ContextSize + take).Clear();
             }
 
             using var results = session.Run(runOptions, inputNames, inputValues, outputNames);

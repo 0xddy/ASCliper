@@ -9,6 +9,7 @@ using ASCliper.Core.Pipeline;
 using ASCliper.Core.Planning;
 using ASCliper.Core.Scenes;
 using ASCliper.Core.Storage;
+using ASCliper.Dsp.Audio;
 using ASCliper.Inference.Abstractions;
 using ASCliper.Media;
 using ASCliper.Worker;
@@ -30,7 +31,21 @@ public sealed class M2MediaAndEndToEndPipelineTests
                 "../../../../../dist/ASCliper-native-run/runtimes/ffmpeg/ffmpeg.exe"))
         ];
 
-        return candidates.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p));
+        var configured = candidates.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p));
+        if (configured is not null) return configured;
+        try { return new FfmpegCliMediaEngine().ResolveExecutablePath(); }
+        catch (FileNotFoundException) { return null; }
+    }
+
+    private sealed class FfmpegFactAttribute : FactAttribute
+    {
+        public FfmpegFactAttribute(bool shared = false)
+        {
+            var exe = TryFindLocalFfmpeg();
+            if (exe is null) Skip = "Requires FFmpeg on PATH or ASCLIPER_TEST_FFMPEG_PATH.";
+            else if (shared && !FfmpegRuntimeLoader.TryInitialize(out var reason, Path.GetDirectoryName(exe)))
+                Skip = reason;
+        }
     }
 
     [Fact]
@@ -61,11 +76,10 @@ public sealed class M2MediaAndEndToEndPipelineTests
         finally { CleanupTempDir(dir); }
     }
 
-    [Fact]
+    [FfmpegFact]
     public async Task AdaptiveJoinSoftensTheLouderSideWithoutMovingAudioSamples()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null) return;
+        var ffmpeg = TryFindLocalFfmpeg()!;
         var dir = CreateTempDir();
         try
         {
@@ -199,8 +213,13 @@ public sealed class M2MediaAndEndToEndPipelineTests
         var service = new HybridMediaService();
         var copy = new ClipSettings { EdgeFadeEnabled = false, JoinFadeEnabled = false,
             VideoCutMode = VideoCutMode.Copy, AudioOutputCodec = AudioOutputCodec.Source };
-        Assert.Equal(FfmpegRuntimeLoader.TryInitialize(out _) ? ".webm" : ".mkv", service.ResolveOutputExtension(media, copy));
-        Assert.Equal(".mkv", service.ResolveOutputExtension(media, copy with { EdgeFadeEnabled = true }));
+        if (FfmpegRuntimeLoader.TryInitialize(out _))
+        {
+            Assert.Equal(".webm", service.ResolveOutputExtension(media, copy));
+            Assert.Equal(".mkv", service.ResolveOutputExtension(media, copy with { EdgeFadeEnabled = true }));
+        }
+        else
+            Assert.Contains("--precise", Assert.Throws<InvalidOperationException>(() => service.ResolveOutputExtension(media, copy)).Message);
         Assert.Equal(".mkv", service.ResolveOutputExtension(media, copy with { VideoCutMode = VideoCutMode.Precise }));
     }
 
@@ -226,11 +245,10 @@ public sealed class M2MediaAndEndToEndPipelineTests
         Assert.Equal(150, aligned[0].StopPacket);
     }
 
-    [Fact]
+    [FfmpegFact]
     public async Task EndToEnd_TwoStageSceneAnalysisAndMultipleCustomExports_WithRealAudioAndVideo()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null) return; // 无本地 ffmpeg 时安全跳过
+        var ffmpeg = TryFindLocalFfmpeg()!;
 
         var tempDir = CreateTempDir();
         var savedCulture = System.Globalization.CultureInfo.CurrentCulture;
@@ -252,8 +270,8 @@ public sealed class M2MediaAndEndToEndPipelineTests
                     : t < 12.0
                         ? 0.15f * MathF.Sin(2f * MathF.PI * 2400f * (float)t)
                         : 0.12f * MathF.Sin(2f * MathF.PI * 800f * (float)t);
-                stereo[i * 2] = val;
-                stereo[i * 2 + 1] = val * 0.9f;
+                stereo[i * 2] = t < 12 ? val : 0;
+                stereo[i * 2 + 1] = t < 12 ? 0 : val;
             }
 
             WavAudioIo.WritePcm16Wav(inputWav, stereo, sr, channels: 2);
@@ -287,6 +305,8 @@ public sealed class M2MediaAndEndToEndPipelineTests
             Assert.Equal(SceneCategory.Chatting, analysis.Segments[0].Category);
             Assert.Equal(SceneCategory.EarCleaning, analysis.Segments[1].Category);
             Assert.Equal(SceneCategory.BreathMoan, analysis.Segments[2].Category);
+            Assert.True(analysis.Segments[1].StereoBalance <= -StereoEnergy.Dominant);
+            Assert.True(analysis.Segments[2].StereoBalance >= StereoEnergy.Dominant);
 
             var cachedFile = Path.Combine(cacheRoot, analysis.MediaFingerprint, "scene-analysis.json");
             Assert.True(File.Exists(cachedFile));
@@ -313,6 +333,7 @@ public sealed class M2MediaAndEndToEndPipelineTests
             // 3. 阶段 B 第二次导出：直接复用缓存，仅选「娇喘」导出 32-bit Float WAV（零重复分析）
             var reloaded = await TaskCacheManager.TryLoadSceneAnalysisAsync(Path.Combine(cacheRoot, analysis.MediaFingerprint));
             Assert.NotNull(reloaded);
+            Assert.Equal(analysis.Segments[2].StereoBalance, reloaded.Segments[2].StereoBalance);
             var sel2 = new SceneExportSelection(
                 SelectedCategories: new HashSet<SceneCategory> { SceneCategory.BreathMoan },
                 IncludeSegmentIds: new HashSet<string>(),
@@ -344,6 +365,24 @@ public sealed class M2MediaAndEndToEndPipelineTests
             Assert.Equal((includedSegment.Start, includedSegment.End), (retained.SourceStart, retained.SourceEnd));
             Assert.True(File.Exists(rpcReport.OutputPath));
             Assert.Equal(includedSegment.Duration, rpcReport.OutputDurationSeconds, precision: 3);
+
+            var oppositeEars = sel1 with { SelectedCategories = new HashSet<SceneCategory> { SceneCategory.Chatting, SceneCategory.BreathMoan } };
+            var joined = await coordinator.ExportAsync(new(reloaded, oppositeEars, outRoot, wavSettings with
+                { BoundaryMode = BoundaryRefinementMode.Exact, EdgeFadeEnabled = false, ReviewEnabled = false }), sink, default);
+            Assert.Equal(2, joined.Mappings.Count);
+            var rendered = WavAudioIo.ReadMonoOrInterleaved(joined.OutputPath);
+            Assert.Equal(2, rendered.Channels);
+            Assert.Equal((int)Math.Round(joined.OutputDurationSeconds * sr) * 2, rendered.Samples.Length);
+            var cutSample = (int)Math.Round(joined.Mappings[0].OutputEnd * sr);
+            double Energy(int ms, int channel)
+            {
+                var start = cutSample + ms * sr / 1000;
+                return Enumerable.Range(start, sr / 100).Average(i => Math.Pow(rendered.Samples[i * 2 + channel], 2));
+            }
+            Assert.True(Energy(-40, 0) < .5 * Energy(-200, 0));
+            Assert.True(Energy(30, 1) < .5 * Energy(200, 1));
+            Assert.Equal(0, Energy(-40, 1));
+            Assert.Equal(0, Energy(30, 0));
 
             File.SetLastWriteTimeUtc(inputWav, File.GetLastWriteTimeUtc(inputWav).AddMinutes(1));
             var changed = await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.ExportAsync(
@@ -744,11 +783,10 @@ public sealed class M2MediaAndEndToEndPipelineTests
             throw new NotSupportedException();
     }
 
-    [Fact]
+    [FfmpegFact(shared: true)]
     public async Task NativeCopy_UsesAudioClockAndVerifiesDemuxedOutputPayload()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null || !FfmpegRuntimeLoader.TryInitialize(out _, Path.GetDirectoryName(ffmpeg))) return;
+        var ffmpeg = TryFindLocalFfmpeg()!;
         var dir = CreateTempDir();
         try
         {
@@ -781,11 +819,10 @@ public sealed class M2MediaAndEndToEndPipelineTests
         finally { CleanupTempDir(dir); }
     }
 
-    [Fact]
+    [FfmpegFact(shared: true)]
     public async Task VideoFastCut_WithAacAndFades_CopiesVideoAndProcessesAlignedAudio()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null || !FfmpegRuntimeLoader.TryInitialize(out _, Path.GetDirectoryName(ffmpeg))) return;
+        var ffmpeg = TryFindLocalFfmpeg()!;
         var dir = CreateTempDir();
         try
         {
@@ -837,11 +874,10 @@ public sealed class M2MediaAndEndToEndPipelineTests
         finally { CleanupTempDir(dir); }
     }
 
-    [Fact]
+    [FfmpegFact]
     public async Task PreciseExport_KeepsBothTracksOnOneClockAndDetectsDrift()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null) return;
+        var ffmpeg = TryFindLocalFfmpeg()!;
         var dir = CreateTempDir();
         try
         {
@@ -866,11 +902,68 @@ public sealed class M2MediaAndEndToEndPipelineTests
         finally { CleanupTempDir(dir); }
     }
 
+    [FfmpegFact]
+    public async Task DelayedAudio_SelectsMatchingSourceSoundAndPicture()
+    {
+        var ffmpeg = TryFindLocalFfmpeg()!;
+        var dir = CreateTempDir();
+        try
+        {
+            var source = Path.Combine(dir, "offset.mkv");
+            await RunFfmpegTestAsync(ffmpeg, [
+                "-f", "lavfi", "-i", "color=red:size=96x64:rate=25:duration=8",
+                "-itsoffset", "2", "-f", "lavfi", "-i",
+                @"aevalsrc=if(lt(t\,2)\,0.3*sin(2*PI*440*t)\,0.3*sin(2*PI*880*t)):s=16000:d=6",
+                "-vf", "drawbox=color=blue:t=fill:enable='gte(t,4)'", "-c:v", "libx264", "-c:a", "pcm_s16le", source]);
+            var engine = new FfmpegCliMediaEngine(ffmpeg);
+            var settings = new ClipSettings { Device = ExecutionBackendPreference.Cpu, VideoCutMode = VideoCutMode.Precise,
+                AudioOutputCodec = AudioOutputCodec.PcmFloat32Wav, EdgeFadeEnabled = false, JoinFadeEnabled = false };
+            foreach (var name in new[] { "precise.mkv", "audio.wav", "copy.mka" })
+            {
+                var video = name == "precise.mkv";
+                var media = engine.Inspect(source, video ? OutputKind.Video : OutputKind.AudioOnly);
+                var dest = Path.Combine(dir, name);
+                await engine.ExportCandidateAsync(media, [new(2, 4)], dest,
+                    name == "copy.mka" ? settings with { AudioOutputCodec = AudioOutputCodec.Source } : settings, default);
+                var wave = await engine.ExtractAnalysisWavAsync(engine.Inspect(dest, OutputKind.AudioOnly),
+                    Path.Combine(dir, name + "-analysis"), default);
+                var pcm = WavAudioIo.ReadMonoOrInterleaved(wave).Samples;
+                var positiveCrossings = Enumerable.Range(1, pcm.Length - 1).Count(i => pcm[i - 1] <= 0 && pcm[i] > 0);
+                Assert.InRange(positiveCrossings * 16000d / pcm.Length, 878, 882);
+                if (video)
+                {
+                    var pixel = Path.Combine(dir, "color.rgb");
+                    await RunFfmpegTestAsync(ffmpeg, ["-i", dest, "-map", "0:v:0", "-frames:v", "1",
+                        "-vf", "scale=1:1,format=rgb24", "-f", "rawvideo", pixel]);
+                    var rgb = File.ReadAllBytes(pixel);
+                    Assert.True(rgb[2] > 200 && rgb[0] < 50);
+                }
+            }
+        }
+        finally { CleanupTempDir(dir); }
+    }
+
     [Fact]
+    public void StereoJoinUsesBothEdgesAndPreservesSameSideAndQuietCuts()
+    {
+        var left = MultiChannelQuietMeter.MeasureInterleavedFrame([.5f, 0, -.5f, 0], 2);
+        var right = MultiChannelQuietMeter.MeasureInterleavedFrame([0, .5f, 0, -.5f], 2);
+        Assert.Equal(-1d, StereoEnergy.Balance([left.Stereo], .001));
+        Assert.Equal(1d, StereoEnergy.Balance([right.Stereo], .001));
+        Assert.Null(StereoEnergy.Balance([default(StereoEnergy)], .001));
+        Assert.Equal(0d, StereoEnergy.Balance([left.Stereo, right.Stereo], .001));
+        var levels = Enumerable.Repeat(left, 50).Concat(Enumerable.Repeat(right, 50)).ToArray();
+        var cuts = new ExportCutPolicy(new(), levels.Select(f => f.MaxChannelRms).ToArray(), .02,
+            stereo: levels.Select(f => f.Stereo).ToArray());
+        Assert.Equal((.12, .12), cuts.Join(new(0, .8), new(1.2, 2), .3));
+        Assert.Equal((.018, .018), cuts.Join(new(0, .4), new(.6, 1), .3));
+        Assert.Equal((.03, .03), cuts.Join(new(1.2, 2), new(0, .8), .03));
+    }
+
+    [FfmpegFact]
     public async Task FullDecode_AcceptsCloselySpacedVideoFramesAndRejectsDamagedVideo()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null) return;
+        var ffmpeg = TryFindLocalFfmpeg()!;
         var dir = CreateTempDir();
         try
         {
@@ -896,11 +989,10 @@ public sealed class M2MediaAndEndToEndPipelineTests
         finally { CleanupTempDir(dir); }
     }
 
-    [Fact]
+    [FfmpegFact]
     public async Task AudioExport_HandlesFilterGraphLargerThanWindowsCommandLine()
     {
-        var ffmpeg = TryFindLocalFfmpeg();
-        if (ffmpeg is null) return;
+        var ffmpeg = TryFindLocalFfmpeg()!;
         var dir = CreateTempDir();
         try
         {

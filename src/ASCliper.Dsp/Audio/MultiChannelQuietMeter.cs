@@ -3,7 +3,7 @@ using ASCliper.Core.Domain;
 
 namespace ASCliper.Dsp.Audio;
 
-public readonly record struct FrameLevel(float MaxChannelRms, float MaxPeak, bool ExtremeBand = false);
+public readonly record struct FrameLevel(float MaxChannelRms, float MaxPeak, bool ExtremeBand = false, StereoEnergy Stereo = default);
 
 public sealed record PauseCheckReport(
     double LimitSeconds,
@@ -132,6 +132,7 @@ public sealed class MultiChannelQuietMeter
         var maxEnergy = 0f;
         var totalEnergy = 0f;
         var peak = 0f;
+        var leftEnergy = 0f;
         for (var ch = 0; ch < channels; ch++)
         {
             var energy = 0f;
@@ -142,6 +143,7 @@ public sealed class MultiChannelQuietMeter
             }
             maxEnergy = MathF.Max(maxEnergy, energy);
             totalEnergy += energy;
+            if (ch == 0) leftEnergy = energy;
         }
         var extreme = false;
         if (bandSampleRate > 8000 && totalEnergy > 0 && samples.Length > channels)
@@ -154,7 +156,9 @@ public sealed class MultiChannelQuietMeter
             extreme = norm > 0 && (lag >= norm * Math.Cos(2 * Math.PI * 180 / bandSampleRate)
                 || lag <= norm * Math.Cos(2 * Math.PI * 4000 / bandSampleRate));
         }
-        return new FrameLevel(MathF.Sqrt(maxEnergy / (samples.Length / channels)), peak, extreme);
+        var count = samples.Length / channels;
+        var stereo = channels == 2 ? new StereoEnergy(leftEnergy / count, (totalEnergy - leftEnergy) / count) : default;
+        return new FrameLevel(MathF.Sqrt(maxEnergy / count), peak, extreme, stereo);
     }
 
     /// <summary>

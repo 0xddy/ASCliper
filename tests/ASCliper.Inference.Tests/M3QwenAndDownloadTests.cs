@@ -114,6 +114,25 @@ public sealed class M3QwenAndDownloadTests
     }
 
     [Fact]
+    public async Task InterruptedHttpResponseRetriesFromLastWrittenByte()
+    {
+        var directory = Directory.CreateTempSubdirectory("ascliper-resume-");
+        try
+        {
+            var payload = new byte[4096];
+            new Random(42).NextBytes(payload);
+            var handler = new FakeRangeHttpHandler(payload, interruptFirstResponse: true);
+            using var manager = new ModelDownloadManager(handler);
+            var item = new ModelDownloadItem("test", "model", "https://example.invalid/model",
+                payload.Length, Convert.ToHexString(SHA256.HashData(payload)));
+            Assert.True(await manager.DownloadAssetAsync(item, directory.FullName, maxRetries: 2));
+            Assert.Equal(512, handler.LastRangeStart);
+            Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(directory.FullName, "model")));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
     public async Task UnknownModelSizeRejectsEmptyFileAndShortHttpBody()
     {
         var dir = Directory.CreateTempSubdirectory("ascliper-dl-");
@@ -125,8 +144,14 @@ public sealed class M3QwenAndDownloadTests
             using var manager = new ModelDownloadManager(new FakeRangeHttpHandler([1, 2], 10));
             await Assert.ThrowsAsync<IOException>(() => manager.DownloadAssetAsync(
                 new ModelDownloadItem("fixture", "model", "https://example.invalid/model", null, null), dir.FullName, maxRetries: 1));
-            Assert.False(File.Exists(path + ".part"));
+            Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(path + ".part"));
             Assert.Equal(0, new FileInfo(path).Length);
+            byte[] complete = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+            var handler = new FakeRangeHttpHandler(complete);
+            using var resumed = new ModelDownloadManager(handler);
+            Assert.True(await resumed.DownloadAssetAsync(new("fixture", "model", "https://example.invalid/model"), dir.FullName));
+            Assert.True(handler.ReceivedRangeHeader);
+            Assert.Equal(complete, File.ReadAllBytes(path));
         }
         finally { dir.Delete(true); }
     }
@@ -188,6 +213,24 @@ public sealed class M3QwenAndDownloadTests
         {
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
+    }
+
+    [Fact]
+    public void TruncatedInstalledWhisperRemainsEligibleForRepair()
+    {
+        var root = Directory.CreateTempSubdirectory("ascliper-whisper-");
+        try
+        {
+            var asset = Assert.Single(ModelCatalog.ResolveDownloadItems(ModelComponentIds.WhisperLargeV3));
+            var weight = Path.Combine(root.FullName, asset.RelativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(weight)!);
+            File.WriteAllBytes(weight, [1]);
+            var check = ModelCatalog.InspectModels(new(), root.FullName).Single(c => c.Id == asset.ComponentId);
+            Assert.False(check.IsReady);
+            Assert.True(asset.ExpectedSizeBytes > int.MaxValue);
+            Assert.Equal(64, asset.ExpectedSha256!.Length);
+        }
+        finally { root.Delete(true); }
     }
 
     [Fact]
@@ -297,10 +340,18 @@ public sealed class M3QwenAndDownloadTests
         }
     }
 
-    private sealed class FakeRangeHttpHandler(byte[] fullPayload, int? reportedLength = null) : HttpMessageHandler
+    private sealed class InterruptedStream(byte[] data) : MemoryStream(data)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) =>
+            Position > 0 ? ValueTask.FromException<int>(new HttpIOException(HttpRequestError.ResponseEnded, "Connection closed"))
+                : base.ReadAsync(buffer[..Math.Min(buffer.Length, 512)], ct);
+    }
+
+    private sealed class FakeRangeHttpHandler(byte[] fullPayload, int? reportedLength = null, bool interruptFirstResponse = false) : HttpMessageHandler
     {
         public int RequestCount { get; private set; }
         public bool ReceivedRangeHeader { get; private set; }
+        public long? LastRangeStart { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -309,6 +360,7 @@ public sealed class M3QwenAndDownloadTests
             if (range?.From is long from && from > 0 && from < fullPayload.Length)
             {
                 ReceivedRangeHeader = true;
+                LastRangeStart = from;
                 var slice = fullPayload[(int)from..];
                 var resp = new HttpResponseMessage(HttpStatusCode.PartialContent)
                 {
@@ -321,7 +373,8 @@ public sealed class M3QwenAndDownloadTests
 
             var fullResp = new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new ByteArrayContent(fullPayload)
+                Content = interruptFirstResponse && RequestCount == 1
+                    ? new StreamContent(new InterruptedStream(fullPayload)) : new ByteArrayContent(fullPayload)
             };
             fullResp.Content.Headers.ContentLength = reportedLength ?? fullPayload.Length;
             return Task.FromResult(fullResp);

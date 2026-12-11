@@ -141,6 +141,7 @@ internal static class Program
             Device = ParseBackendPreference(args),
             Strictness = ParseStrictness(args),
             ReviewEnabled = !args.Contains("--no-review", StringComparer.OrdinalIgnoreCase),
+            VideoCutMode = args.Contains("--precise", StringComparer.OrdinalIgnoreCase) ? VideoCutMode.Precise : VideoCutMode.Copy,
             MinExportClipSeconds = minimum,
             JoinFadeEnabled = !args.Contains("--no-join-fade", StringComparer.OrdinalIgnoreCase),
             ModelsDirectory = GetOptionValue(args, "--models") ?? ModelCatalog.DefaultModelsDirectory,
@@ -284,7 +285,7 @@ internal static class Program
         Console.WriteLine("  ascliper models                                               列出全部本地 AI 模型");
         Console.WriteLine("  ascliper verify-ast <ast-model-dir> [--cuda|--directml|--cpu] 实测 AST ONNX 多后端推理");
         Console.WriteLine("  ascliper analyze <input> [--supplement] [--cache dir] [--strictness relaxed|balanced|strict] [--out analysis.json]");
-        Console.WriteLine("  ascliper export <analysis.json> --out <dir> [--keep EarCleaning,EarLicking,BreathMoan] [--min-clip 3] [--no-join-fade]");
+        Console.WriteLine("  ascliper export <analysis.json> --out <dir> [--keep EarCleaning,EarLicking,BreathMoan] [--min-clip 3] [--no-join-fade] [--precise]");
         return 0;
     }
 

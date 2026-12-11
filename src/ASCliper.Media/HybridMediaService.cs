@@ -44,8 +44,13 @@ public sealed class HybridMediaService : IMediaInspector, IAudioAnalysisExtracto
         && (!media.HasVideo || settings.VideoCutMode == VideoCutMode.Copy)
         && FfmpegRuntimeLoader.TryInitialize(out _, _ffmpegBinDirectory);
 
-    public string ResolveOutputExtension(MediaInspection media, ClipSettings settings) =>
-        CanCopyNative(media, settings) ? media.RecommendedExtension : _cliEngine.ResolveOutputExtension(media, settings);
+    public string ResolveOutputExtension(MediaInspection media, ClipSettings settings)
+    {
+        if (media.HasVideo && settings.VideoCutMode == VideoCutMode.Copy &&
+            !FfmpegRuntimeLoader.TryInitialize(out _, _ffmpegBinDirectory))
+            throw new InvalidOperationException(FfmpegCliMediaEngine.VideoCopyRequiresShared);
+        return CanCopyNative(media, settings) ? media.RecommendedExtension : _cliEngine.ResolveOutputExtension(media, settings);
+    }
 
     public async Task<MediaExportResult> ExportCandidateAsync(
         MediaInspection inspection,

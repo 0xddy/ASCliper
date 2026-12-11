@@ -65,7 +65,7 @@ internal static class Program
                     var coordinator = CreateCoordinator(payload.Settings);
                     var sink = new StdioRpcEventSink(envelope.MessageId);
                     var report = await coordinator.ExportAsync(
-                        new SceneExportRequest(payload.Analysis, payload.Selection.ToSelection(), payload.OutputDirectory, payload.Settings),
+                        new SceneExportRequest(payload.Analysis, payload.Selection.ToSelection(), payload.OutputDirectory, payload.Settings, payload.StagingId),
                         sink,
                         CancellationToken.None);
                     EmitEnvelope(envelope.MessageId, "response", report, ASCliperCoreJsonContext.Default.JobExecutionReport);

@@ -137,7 +137,9 @@ public sealed class ModelDownloadManager : IDisposable
 
                 var resuming = resp.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
                 var range = resp.Content.Headers.ContentRange;
-                if (resp.StatusCode == HttpStatusCode.PartialContent && range?.From != existingBytes)
+                if (resp.StatusCode == HttpStatusCode.PartialContent &&
+                    (range?.Unit != "bytes" || range.From != existingBytes || range.To is null || range.Length is null ||
+                     (item.ExpectedSizeBytes.HasValue && range.Length != item.ExpectedSizeBytes)))
                 {
                     TryDelete(partPath);
                     throw new InvalidDataException($"续传起点与本地文件不符：{fileName}");
@@ -172,8 +174,11 @@ public sealed class ModelDownloadManager : IDisposable
                 // 2. 下载完成后校验大小与 SHA-256，校验失败绝不替换正式文件
                 progress?.Report(new DownloadProgressInfo(item.ComponentId, fileName, received, reportedTotal, "校验中"));
                 var actualLength = new FileInfo(partPath).Length;
+                var written = actualLength - (resuming ? existingBytes : 0);
+                if (actualLength < totalBytes || written < resp.Content.Headers.ContentLength)
+                    throw new EndOfStreamException($"下载中断，将从 {actualLength} 字节处继续：{fileName}");
                 if ((totalBytes.HasValue && actualLength != totalBytes.Value)
-                    || (resp.Content.Headers.ContentLength is long responseBytes && actualLength - (resuming ? existingBytes : 0) != responseBytes)
+                    || (resp.Content.Headers.ContentLength is long responseBytes && written != responseBytes)
                     || !await IsFileValidAsync(partPath, item.ExpectedSizeBytes, item.ExpectedSha256, cancellationToken).ConfigureAwait(false))
                 {
                     TryDelete(partPath);
@@ -191,8 +196,6 @@ public sealed class ModelDownloadManager : IDisposable
             }
             catch (Exception ex)
             {
-                if (ex is HttpIOException { HttpRequestError: HttpRequestError.ResponseEnded })
-                    TryDelete(partPath);
                 lastException = ex;
                 if (attempt >= maxRetries) break;
                 await Task.Delay(TimeSpan.FromMilliseconds(300 * attempt), cancellationToken).ConfigureAwait(false);

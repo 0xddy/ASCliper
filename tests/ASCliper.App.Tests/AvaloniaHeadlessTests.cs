@@ -732,6 +732,12 @@ public sealed class AvaloniaHeadlessTests
             Assert.DoesNotContain("视频", vm.InputMediaMetaLine);
             Assert.DoesNotContain("音频", vm.InputMediaMetaLine);
 
+            const string runtimeError = @"加载 CLAP 模型失败：C:\models\clap\audio_model.onnx 输入张量维度不匹配";
+            vm.ShowErrorAlert("场景分析未能完成", runtimeError);
+            Assert.False(vm.ErrorAlertSuggestModelsPage);
+            Assert.DoesNotContain("缺少", vm.ErrorAlertSubtitle);
+            Assert.Equal(runtimeError, vm.ErrorAlertMessage);
+
             vm.OpenLogsFromAlertCommand.Execute(null);
             Assert.False(vm.HasErrorAlert);
             Assert.True(vm.IsLogsPage);
@@ -917,6 +923,46 @@ public sealed class AvaloniaHeadlessTests
         vm.LoadAnalysisResult(analysis with { InputPath = vm.InputMediaPath });
         vm.ClearInputMediaCommand.Execute(null);
         Assert.Null(vm.CurrentAnalysis);
+    }
+
+    private sealed class WorkerMediaFactAttribute : FactAttribute
+    {
+        public WorkerMediaFactAttribute()
+        {
+            try { _ = new ASCliper.Media.FfmpegCliMediaEngine(Environment.GetEnvironmentVariable("ASCLIPER_TEST_FFMPEG_PATH")).ResolveExecutablePath(); }
+            catch (FileNotFoundException) { Skip = "Requires FFmpeg for the export worker."; }
+        }
+    }
+
+    [WorkerMediaFact]
+    public async Task CancelledWorkerExportRemovesOnlyItsStagingDirectory()
+    {
+        var root = Directory.CreateTempSubdirectory("ascliper-cancel-");
+        try
+        {
+            var source = Path.Combine(root.FullName, "source.wav");
+            var pcm = new float[16000 * 8];
+            for (var i = 0; i < pcm.Length; i++) pcm[i] = .1f * MathF.Sin(i * .2f);
+            ASCliper.Media.WavAudioIo.WritePcm16Wav(source, pcm, 16000);
+            var analysis = new SceneAnalysisResult(TaskCacheManager.ComputeMediaFingerprint(source), source, 8, "en",
+                [new("clip", 0, 8, SceneCategory.EarCleaning, SceneGroup.Asmr, 1)]);
+            var output = Directory.CreateDirectory(Path.Combine(root.FullName, "output")).FullName;
+            var sibling = Directory.CreateDirectory(SceneExportRequest.StagingPath(output, Guid.NewGuid())).FullName;
+            var settings = new ClipSettings { CacheDirectory = Path.Combine(root.FullName, "cache"), ReviewEnabled = false,
+                FfmpegPath = Environment.GetEnvironmentVariable("ASCLIPER_TEST_FFMPEG_PATH") };
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            bool sawStage = false;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new WorkerProcessClient().ExportSelectionAsync(
+                analysis, analysis.CreateDefaultSelection(), output, settings, _ => { }, p =>
+                {
+                    if (p.Title != "导出选中场景成片") return;
+                    sawStage = Directory.GetDirectories(output, ".staging-*").Length == 2;
+                    cancel.Cancel();
+                }, cancel.Token));
+            Assert.True(sawStage);
+            Assert.Equal(sibling, Assert.Single(Directory.GetFileSystemEntries(output)));
+        }
+        finally { root.Delete(true); }
     }
 
     [AvaloniaFact]
@@ -1183,6 +1229,86 @@ public sealed class AvaloniaHeadlessTests
     }
 
     [AvaloniaFact]
+    public async Task ReviewToggleImmediatelyUpdatesRequiredModels()
+    {
+        using var vm = new MainWindowViewModel
+        {
+            SelectedSpeechModel = SpeechModelId.WhisperLargeV3Turbo,
+            SelectedReviewModel = SpeechModelId.Qwen3Asr17B,
+            ReviewEnabled = false
+        };
+        await vm.RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
+        var review = vm.ModelAssets.Single(m => m.ComponentId == ModelComponentIds.Qwen3Asr17B);
+        var aligner = vm.ModelAssets.Single(m => m.ComponentId == ModelComponentIds.Qwen3ForcedAligner06B);
+        Assert.False(review.IsRequired);
+        vm.ReviewEnabled = true;
+        Assert.True(review.IsRequired);
+        Assert.True(aligner.IsRequired);
+        vm.ReviewEnabled = false;
+        Assert.False(review.IsRequired);
+        Assert.False(aligner.IsRequired);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FirstModelInstallationAllowsImmediateWorkerStartup(bool batch)
+    {
+        var root = Directory.CreateTempSubdirectory("ascliper-first-install-");
+        try
+        {
+            var models = Path.Combine(root.FullName, "models");
+            var ffmpeg = Directory.CreateDirectory(Path.Combine(root.FullName, "runtimes", "ffmpeg"));
+            File.WriteAllBytes(Path.Combine(ffmpeg.FullName, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"), [1]);
+            foreach (var id in new[] { ModelComponentIds.AstAudioSet, ModelComponentIds.ClapHtsat, ModelComponentIds.WhisperLargeV3Turbo })
+            {
+                foreach (var asset in ModelCatalog.All[id].DefaultDownloadItems)
+                {
+                    var path = Path.Combine(models, asset.RelativePath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    using var stream = File.Create(path);
+                    stream.SetLength(asset.ExpectedSizeBytes ?? 1);
+                }
+            }
+
+            using var vm = new MainWindowViewModel(
+                downloadManagerFactory: (_, _) => new ModelDownloadManager(new FakeStaticBytesHandler([1, 2])),
+                ffmpegInstallDirectory: ffmpeg.FullName, probeSystemPathForFfmpeg: false)
+            {
+                ModelsDirectory = models, SelectedSpeechModel = SpeechModelId.WhisperLargeV3Turbo, ReviewEnabled = false,
+                InputMediaPath = Path.Combine(root.FullName, "missing-input.wav")
+            };
+            await vm.StartSceneAnalysisAsync();
+            Assert.True(vm.ErrorAlertSuggestModelsPage);
+            Assert.Contains("Silero", vm.ErrorAlertMessage);
+
+            var vad = vm.ModelAssets.Single(m => m.ComponentId == ModelComponentIds.SileroVad);
+            var reportedReady = false;
+            vad.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(vad.DownloadProgress) && vad.DownloadProgress == 100)
+                    reportedReady = vad.IsReady;
+            };
+            // The batch should also detect a missing file even if its row still shows ready.
+            if (batch) File.Delete(Path.Combine(models, "clap", "merges.txt"));
+            var install = batch ? vm.DownloadRequiredModelsAsync() : vm.DownloadModelAsync(vad);
+            Assert.False(vm.CanStartAnalysis);
+            await vm.StartSceneAnalysisAsync();
+            await install;
+
+            Assert.True(reportedReady);
+            Assert.True(vm.AreRequiredModelsReady);
+            Assert.False(vm.HasErrorAlert);
+            Assert.True(vm.CanStartAnalysis);
+            await vm.StartSceneAnalysisAsync();
+            // Only the real worker checks the media fingerprint, after its own model preflight.
+            Assert.Contains("无法计算指纹", vm.ErrorAlertMessage);
+            Assert.False(vm.ErrorAlertSuggestModelsPage);
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [AvaloniaFact]
     public async Task DownloadRequiredModels_UpdatesLiveRowProgressAcrossAllQueuedModels()
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), "ascliper-batch-dl-" + Guid.NewGuid().ToString("N")[..8]);
@@ -1298,14 +1424,15 @@ public sealed class AvaloniaHeadlessTests
 
             Assert.True(vadRowAfter.IsReady);
             Assert.True(clapRowAfter.IsReady);
-            Assert.True(whisperRowAfter.IsReady);
+            // The tiny fixture response must fail the production Whisper weight check.
+            Assert.False(whisperRowAfter.IsReady);
             Assert.False(vadRowAfter.IsDownloading);
             Assert.False(clapRowAfter.IsDownloading);
             Assert.False(whisperRowAfter.IsDownloading);
             Assert.False(clapRowAfter.IsQueued);
             Assert.False(whisperRowAfter.IsQueued);
             Assert.False(vm.IsDownloadingModels);
-            Assert.True(vm.AreRequiredModelsReady);
+            Assert.False(vm.AreRequiredModelsReady);
         }
         finally
         {

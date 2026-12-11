@@ -52,4 +52,5 @@ public sealed record WorkerExportPayload(
     SceneAnalysisResult Analysis,
     WorkerExportSelection Selection,
     string OutputDirectory,
-    ClipSettings Settings);
+    ClipSettings Settings,
+    Guid? StagingId = null);

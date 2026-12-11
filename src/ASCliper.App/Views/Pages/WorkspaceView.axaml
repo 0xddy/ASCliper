@@ -541,7 +541,7 @@
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Content="补跑 4 类" Classes="mb-primary sm" Height="30" IsVisible="{Binding CanSupplementScenes}"
-                        IsEnabled="{Binding CanStartAnalysis}" Command="{Binding SupplementScenesCommand}"
+                        IsEnabled="{Binding CanStartSupplement}" Command="{Binding SupplementScenesCommand}"
                         ToolTip.Tip="复用旧时间轴，只补充口腔吸吮、吞咽、成人道具振动和摩擦，支持断点续跑。" />
                 <Button Classes="mb-secondary" Height="30" Padding="11,0"
                         Command="{Binding ToggleAnalyzeDrawerCommand}">
@@ -970,7 +970,7 @@
                         Background="{StaticResource surface-sunken}" BorderBrush="{StaticResource border-default}" BorderThickness="1">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="自适应音频过渡" FontSize="12" Foreground="{StaticResource text-secondary}" VerticalAlignment="Center"
-                               ToolTip.Tip="根据切口两侧音量调整淡入淡出。只重编码音频，不改变拼接时长。" />
+                               ToolTip.Tip="根据切口两侧的响度和左右声道能量调整淡入淡出。偏左与偏右的声音相接时，两侧一起淡化，保留声像和时长。" />
                     <ToggleSwitch Grid.Column="1" IsChecked="{Binding JoinFadeEnabled}" />
                   </Grid>
                 </Border>

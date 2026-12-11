@@ -166,6 +166,17 @@ public sealed partial class ClipPipelineCoordinator : ISceneAnalysisPipeline, IS
             StrictnessProfile: settings.ResolveStrictnessProfile());
 
         var analysis = SceneTimelineSynthesizer.Synthesize(synthesisInput) with { CatalogRevision = SceneSupplement.CurrentRevision };
+        if (media.Channels == 2)
+        {
+            var stereo = Array.ConvertAll(frameLevels, f => f.Stereo);
+            var quietPower = Math.Pow(10, settings.SilenceDb / 10);
+            analysis = analysis with { Segments = analysis.Segments.Select(s =>
+            {
+                var start = Math.Clamp((int)Math.Ceiling(s.Start / FrameSeconds), 0, stereo.Length);
+                var end = Math.Clamp((int)Math.Floor(s.End / FrameSeconds), start, stereo.Length);
+                return s with { StereoBalance = StereoEnergy.Balance(stereo.AsSpan(start, end - start), quietPower) };
+            }).ToArray() };
+        }
         await TaskCacheManager.SaveSceneAnalysisAtomicAsync(cacheDir, analysis, cancellationToken);
 
         sink.OnProgress(new PipelineProgressEvent(
@@ -202,13 +213,15 @@ public sealed partial class ClipPipelineCoordinator : ISceneAnalysisPipeline, IS
             $"已选 {selectedSegments.Count} 个片段", 10));
 
         var media = _mediaInspector.Inspect(request.Analysis.InputPath, settings.OutputKind);
+        var outExt = _mediaExporter.ResolveOutputExtension(media, settings);
         var analysisWav = await _audioExtractor.ExtractAnalysisWavAsync(media, cacheDir, cancellationToken);
         var filterShort = settings.MinExportClipSeconds > 0 && settings.BoundaryMode != BoundaryRefinementMode.Exact;
         var (_, frameLevels) = WavAudioIo.ReadAnalysis(analysisWav, FrameSamples, includeMono: false,
             cancellationToken: cancellationToken, measureBands: filterShort);
         var frameRms = Array.ConvertAll(frameLevels, f => f.MaxChannelRms);
         var cuts = new ExportCutPolicy(settings, frameRms, FrameSeconds,
-            filterShort ? Array.ConvertAll(frameLevels, f => f.ExtremeBand) : null);
+            filterShort ? Array.ConvertAll(frameLevels, f => f.ExtremeBand) : null,
+            settings.JoinFadeEnabled && media.Channels == 2 ? Array.ConvertAll(frameLevels, f => f.Stereo) : null);
         media = media with { CutPolicy = cuts };
         var quietIntervals = MultiChannelQuietMeter.DetectQuietIntervals(frameLevels, FrameSeconds, settings.SilenceDb);
 
@@ -233,10 +246,10 @@ public sealed partial class ClipPipelineCoordinator : ISceneAnalysisPipeline, IS
         var baseName = ShortenSafeFileName(Path.GetFileNameWithoutExtension(request.Analysis.InputPath));
         var timestampTag = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var finalDir = AllocateUniqueDirectory(request.OutputDirectory, $"{baseName}_{timestampTag}");
-        var stagingDir = Path.Combine(request.OutputDirectory, $".staging-{Guid.NewGuid():N}");
+        var stagingDir = SceneExportRequest.StagingPath(request.OutputDirectory, request.StagingId ?? Guid.NewGuid());
+        if (Directory.Exists(stagingDir)) throw new IOException("导出暂存目录已被占用。");
         Directory.CreateDirectory(stagingDir);
 
-        var outExt = _mediaExporter.ResolveOutputExtension(media, settings);
         var stagedMediaPath = Path.Combine(stagingDir, $"{baseName}_clip{outExt}");
 
         try

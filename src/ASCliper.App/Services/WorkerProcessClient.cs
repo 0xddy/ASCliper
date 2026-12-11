@@ -110,23 +110,41 @@ public sealed class WorkerProcessClient : IWorkerClient
             onLanguageConfirm,
             cancellationToken);
 
-    public Task<JobExecutionReport> ExportSelectionAsync(
+    public async Task<JobExecutionReport> ExportSelectionAsync(
         SceneAnalysisResult analysis,
         SceneExportSelection selection,
         string outputDirectory,
         ClipSettings settings,
         Action<string> onLog,
         Action<PipelineProgressEvent> onProgress,
-        CancellationToken cancellationToken) =>
-        InvokeSingleRequestAsync(
-            WorkerRpcMethods.ExportSelection,
-            new WorkerExportPayload(analysis, WorkerExportSelection.From(selection), outputDirectory, settings),
-            ASCliperCoreJsonContext.Default.WorkerExportPayload,
-            ASCliperCoreJsonContext.Default.JobExecutionReport,
-            onLog,
-            onProgress,
-            onLanguageConfirm: null,
-            cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var id = Guid.NewGuid();
+        var root = Path.GetFullPath(outputDirectory);
+        var stage = SceneExportRequest.StagingPath(root, id);
+        try
+        {
+            return await InvokeSingleRequestAsync(
+                WorkerRpcMethods.ExportSelection,
+                new WorkerExportPayload(analysis, WorkerExportSelection.From(selection), root, settings, id),
+                ASCliperCoreJsonContext.Default.WorkerExportPayload,
+                ASCliperCoreJsonContext.Default.JobExecutionReport,
+                onLog, onProgress, onLanguageConfirm: null, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            for (var attempt = 0; Directory.Exists(stage); attempt++)
+            {
+                try { Directory.Delete(stage, recursive: true); break; }
+                catch (IOException) when (attempt < 5) { await Task.Delay(100).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    onLog($"无法清理导出暂存目录 {stage}：{ex.Message}");
+                    break;
+                }
+            }
+        }
+    }
 
     private Task<TResult> InvokeSingleRequestAsync<TPayload, TResult>(
         string method,
@@ -240,8 +258,9 @@ public sealed class WorkerProcessClient : IWorkerClient
             finally
             {
                 cancelReg.Dispose();
-                process.StandardInput.Close();
+                try { process.StandardInput.Close(); } catch (IOException) { }
                 jobObject.Dispose();
+                await process.WaitForExitAsync().ConfigureAwait(false);
                 await drainCts.CancelAsync().ConfigureAwait(false);
                 await errorTail.ConfigureAwait(false);
             }

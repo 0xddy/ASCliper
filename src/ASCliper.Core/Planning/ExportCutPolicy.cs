@@ -41,7 +41,8 @@ public struct ContinuousClipBuilder
 }
 
 /// <summary>只使用源时间轴上的分析帧。无损快切对齐 GOP 后仍可以按实际切口重新计算。</summary>
-public sealed class ExportCutPolicy(ClipSettings settings, float[] rms, double frameSeconds, bool[]? extremeBand = null)
+public sealed class ExportCutPolicy(ClipSettings settings, float[] rms, double frameSeconds, bool[]? extremeBand = null,
+    StereoEnergy[]? stereo = null)
 {
     public double MinimumSeconds { get; } = settings.BoundaryMode == BoundaryRefinementMode.Exact
         ? 0 : settings.MinExportClipSeconds;
@@ -68,13 +69,31 @@ public sealed class ExportCutPolicy(ClipSettings settings, float[] rms, double f
     // 响度接近时仅消除切点爆音。相差 3–18 dB 时逐渐拉长较响一侧的过渡。
     public (double FadeOut, double FadeIn) Join(TimeInterval left, TimeInterval right, double limit)
     {
-        var a = Level(new(Math.Max(left.Start, left.End - .18), left.End));
-        var b = Level(new(right.Start, Math.Min(right.End, right.Start + .18)));
+        var tail = new TimeInterval(Math.Max(left.Start, left.End - .18), left.End);
+        var head = new TimeInterval(right.Start, Math.Min(right.End, right.Start + .18));
+        var a = Level(tail);
+        var b = Level(head);
         if (a is null || b is null) return (limit, limit);
         var delta = 20 * Math.Log10(Math.Max(b.Value, _quiet) / Math.Max(a.Value, _quiet));
         var brief = Math.Min(.018, limit);
         var gentle = brief + (limit - brief) * Math.Clamp((Math.Abs(delta) - 3) / 15, 0, 1);
-        return delta > 0 ? (brief, gentle) : (gentle, brief);
+        var (fadeOut, fadeIn) = delta > 0 ? (brief, gentle) : (gentle, brief);
+        if (stereo is not null)
+        {
+            var (s1, e1) = Frames(tail);
+            var (s2, e2) = Frames(head);
+            var p1 = StereoEnergy.Balance(stereo.AsSpan(s1, e1 - s1), _quiet * _quiet);
+            var p2 = StereoEnergy.Balance(stereo.AsSpan(s2, e2 - s2), _quiet * _quiet);
+            if (p1 is double x && p2 is double y && x * y < 0)
+            {
+                // Smooth opposite-ear cuts on both sides, up to 120 ms at hard pan.
+                var strength = Math.Clamp((Math.Min(Math.Abs(x), Math.Abs(y)) - .25) / .75, 0, 1);
+                var spatialFade = brief + (Math.Min(.12, limit) - brief) * strength;
+                fadeOut = Math.Max(fadeOut, spatialFade);
+                fadeIn = Math.Max(fadeIn, spatialFade);
+            }
+        }
+        return (fadeOut, fadeIn);
     }
 
     private double? Level(TimeInterval span)

@@ -335,6 +335,7 @@ public sealed record SceneSegment(
     string? EvidenceSummary = null)
 {
     public double Duration => Math.Max(0d, End - Start);
+    public double? StereoBalance { get; init; }
 
     public TimeInterval Interval => new(Start, End);
 }

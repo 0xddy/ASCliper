@@ -150,7 +150,9 @@ public static class ModelCatalog
                     new(
                         ModelComponentIds.WhisperLargeV3,
                         "whisper-large-v3/ggml-large-v3.bin",
-                        $"{OfficialHfBase}/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin")
+                        $"{OfficialHfBase}/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
+                        ExpectedSizeBytes: 3095033483,
+                        ExpectedSha256: "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2")
                 ]),
 
             [ModelComponentIds.WhisperLargeV3Turbo] = new(
@@ -319,6 +321,27 @@ public static class ModelCatalog
         return required;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Size, DateTime Modified, string Digest)>
+        WhisperDigests = new();
+
+    private static bool IsWhisperDigestValid(FileInfo file, string expected)
+    {
+        try
+        {
+            var size = file.Length;
+            var modified = file.LastWriteTimeUtc;
+            if (!WhisperDigests.TryGetValue(file.FullName, out var cached) || cached.Size != size || cached.Modified != modified)
+            {
+                using var stream = file.OpenRead();
+                cached = (size, modified, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)));
+                WhisperDigests[file.FullName] = cached;
+            }
+            return string.Equals(cached.Digest, expected, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
     public static IReadOnlyList<ComponentCheckItem> InspectModels(ClipSettings settings, string modelsRootDirectory)
     {
         var required = GetRequiredComponents(settings);
@@ -331,9 +354,11 @@ public static class ModelCatalog
                 .Where(f =>
                 {
                     var info = new FileInfo(Path.Combine(baseDir, f));
-                    var expected = descriptor.DefaultDownloadItems.FirstOrDefault(item =>
-                        item.RelativePath == $"{descriptor.RelativePath}/{f}")?.ExpectedSizeBytes;
-                    return !info.Exists || info.Length == 0 || (expected.HasValue && info.Length != expected.Value);
+                    var asset = descriptor.DefaultDownloadItems.FirstOrDefault(item =>
+                        item.RelativePath == $"{descriptor.RelativePath}/{f}");
+                    return !info.Exists || info.Length == 0 || (asset?.ExpectedSizeBytes is long size && info.Length != size)
+                        || (descriptor.ComponentId == ModelComponentIds.WhisperLargeV3 && asset?.ExpectedSha256 is string hash
+                            && !IsWhisperDigestValid(info, hash));
                 })
                 .ToList();
 
@@ -355,7 +380,7 @@ public static class ModelCatalog
             var isRequired = required.Contains(descriptor.ComponentId);
             var detail = isReady
                 ? $"已就绪 · {baseDir}"
-                : $"{(isRequired ? "[当前配置必需] " : "[可选] ")}缺失或大小不符：{string.Join(", ", missing)}";
+                : $"{(isRequired ? "[当前配置必需] " : "[可选] ")}缺失或校验失败：{string.Join(", ", missing)}";
 
             checks.Add(new ComponentCheckItem(
                 descriptor.ComponentId,

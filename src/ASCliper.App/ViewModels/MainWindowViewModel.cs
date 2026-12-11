@@ -6,6 +6,7 @@ using ASCliper.App.Controls;
 using ASCliper.App.Converters;
 using ASCliper.App.Services;
 using ASCliper.Core.Configuration;
+using ASCliper.Core.Domain;
 using ASCliper.Core.Ipc;
 using ASCliper.Core.Models;
 using ASCliper.Core.Pipeline;
@@ -98,9 +99,20 @@ public sealed partial class SceneSegmentSelectionItem : ObservableObject
     public string TimeRangeText => $"{SceneCategorySelectionItem.FormatDuration(Segment.Start)}–{SceneCategorySelectionItem.FormatDuration(Segment.End)}";
     public string DurationBadgeText => $"{Segment.Duration:0.0}s";
     public string ConfidenceText => $"{Segment.Confidence:P0}";
-    public string DetailText => string.IsNullOrWhiteSpace(Segment.TranscriptSnippet)
-        ? (Segment.EvidenceSummary ?? "声学特征识别")
-        : $"“{Segment.TranscriptSnippet}”";
+    public string DetailText
+    {
+        get
+        {
+            var detail = string.IsNullOrWhiteSpace(Segment.TranscriptSnippet)
+                ? Segment.EvidenceSummary ?? "声学特征识别" : $"“{Segment.TranscriptSnippet}”";
+            return Segment.StereoBalance switch
+            {
+                <= -StereoEnergy.Dominant => $"偏左耳 · {detail}",
+                >= StereoEnergy.Dominant => $"偏右耳 · {detail}",
+                _ => detail
+            };
+        }
+    }
 
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _isPreviewing;
@@ -284,6 +296,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private long _inputVersion;
     private long _previewVersion;
     private long _envRefreshVersion;
+    private Task _latestEnvironmentRefresh = Task.CompletedTask;
     private bool _applyingBulkSelection;
     private bool _suppressEnvironmentRefresh;
     private bool _disposed;
@@ -568,9 +581,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public string AsmrCategoryCountText => $"{AsmrSceneCategories.Count}";
     public string NonAsmrCategoryCountText => $"{NonAsmrSceneCategories.Count}";
 
-    public bool CanStartAnalysis => !IsBusy && HasInputMedia && !CheckingSceneCache;
+    private bool PreparingAnalysisDependencies => IsDownloadingModels && (!IsFfmpegReady || !AreRequiredModelsReady);
+    private bool AnalysisIdle => !IsBusy && HasInputMedia && !CheckingSceneCache;
+    public bool CanStartAnalysis => AnalysisIdle && !PreparingAnalysisDependencies;
+    public bool CanStartSupplement => AnalysisIdle && (!IsDownloadingModels || (IsFfmpegReady &&
+        ModelAssets.Any(row => row.ComponentId == ModelComponentIds.ClapHtsat && row.IsReady)));
     public bool CanSupplementScenes => CurrentAnalysis is { CatalogRevision: < SceneSupplement.CurrentRevision };
-    public string AnalysisStartLabel => CheckingSceneCache ? "正在检查分析缓存…" : "开始场景分析";
+    public string AnalysisStartLabel => CheckingSceneCache ? "正在检查分析缓存…"
+        : PreparingAnalysisDependencies ? "正在准备分析组件…" : "开始场景分析";
     public bool CanExportNow => !IsBusy && CanExport;
     public bool IsTaskProgressModalVisible => IsBusy && !IsTaskModalMinimized;
     public bool IsTaskMinimizedBannerVisible => IsBusy && IsTaskModalMinimized;
@@ -776,7 +794,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             IsTaskModalMinimized = false;
         }
-        OnPropertyChanged(nameof(CanStartAnalysis));
+        NotifyAnalysisAvailability();
         OnPropertyChanged(nameof(CanExportNow));
         OnPropertyChanged(nameof(IsTaskProgressModalVisible));
         OnPropertyChanged(nameof(IsTaskMinimizedBannerVisible));
@@ -795,10 +813,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnFfmpegPromptErrorChanged(string value) => OnPropertyChanged(nameof(HasFfmpegPromptError));
     partial void OnProxyEnabledChanged(bool value) => OnPropertyChanged(nameof(FfmpegProxyStatusText));
     partial void OnProxyUrlChanged(string value) => OnPropertyChanged(nameof(FfmpegProxyStatusText));
-    partial void OnAreRequiredModelsReadyChanged(bool value) => OnPropertyChanged(nameof(ShowModelsMissingDot));
+    partial void OnAreRequiredModelsReadyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowModelsMissingDot));
+        NotifyAnalysisAvailability();
+    }
+
+    private void NotifyAnalysisAvailability()
+    {
+        OnPropertyChanged(nameof(CanStartAnalysis));
+        OnPropertyChanged(nameof(CanStartSupplement));
+        OnPropertyChanged(nameof(AnalysisStartLabel));
+    }
 
     partial void OnIsFfmpegReadyChanged(bool value)
     {
+        NotifyAnalysisAvailability();
         OnPropertyChanged(nameof(FfmpegReadyBadge));
         OnPropertyChanged(nameof(FfmpegActionButtonText));
         OnPropertyChanged(nameof(CanDownloadFfmpeg));
@@ -814,6 +844,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnIsDownloadingModelsChanged(bool value)
     {
+        NotifyAnalysisAvailability();
         OnPropertyChanged(nameof(CanDownloadFfmpeg));
     }
 
@@ -866,26 +897,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var isModelIssue = lower.Contains("模型")
                            || lower.Contains(".onnx")
                            || lower.Contains("ggml")
+                           || lower.Contains("ast audioset")
                            || lower.Contains("model")
                            || lower.Contains("silero")
                            || lower.Contains("clap")
                            || lower.Contains("whisper")
                            || lower.Contains("qwen");
+        var isMissingModel = isModelIssue && (lower.Contains("未安装") || lower.Contains("模型文件不完整")
+            || lower.Contains("缺少模型") || lower.Contains("模型文件不存在"));
         var isWorkerIssue = lower.Contains("worker");
 
         ErrorAlertTitle = title;
-        ErrorAlertSubtitle = isModelIssue
+        ErrorAlertSubtitle = isMissingModel
             ? "缺少本地离线识别模型"
+            : isModelIssue ? "模型操作失败"
             : isWorkerIssue
                 ? "后台分析进程异常"
                 : isFfmpegIssue
                     ? "音视频组件调用异常"
                     : "操作未完成，可查看详情或日志";
-        ErrorAlertMessage = isModelIssue ? StripPathSuffixFromModelError(cleanMsg) : cleanMsg;
-        ErrorAlertSuggestModelsPage = isModelIssue;
+        ErrorAlertMessage = isMissingModel ? StripPathSuffixFromModelError(cleanMsg) : cleanMsg;
+        ErrorAlertSuggestModelsPage = isMissingModel;
         ErrorAlertHint = isFfmpegIssue
             ? "建议前往「模型」页重新检测或下载 FFmpeg 组件"
-            : isModelIssue
+            : isMissingModel
                 ? "前往「模型」页可一键补齐缺失的本地离线模型"
                 : isWorkerIssue
                     ? "请确认 ASCliper.Worker 与主程序位于同一目录"
@@ -907,9 +942,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (!looksLikePath)
             return message;
 
-        return prefix.Contains("尚未安装", StringComparison.Ordinal) || prefix.Contains("未安装", StringComparison.Ordinal)
-            ? prefix
-            : $"{prefix}（未安装）";
+        return prefix;
     }
 
     [RelayCommand]
@@ -971,7 +1004,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (HasAnalysis) RecalculateSelectionSummary();
     }
 
-    partial void OnReviewEnabledChanged(bool value) => OnPropertyChanged(nameof(ExportPopoverSummaryText));
+    partial void OnReviewEnabledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ExportPopoverSummaryText));
+        if (!_suppressEnvironmentRefresh) ReprojectEnvironmentFromCache();
+    }
     partial void OnGenerateProgramMenuChanged(bool value) => OnPropertyChanged(nameof(ExportPopoverSummaryText));
 
     partial void OnSelectedOutputKindChanged(OutputKind value)
@@ -1022,7 +1059,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(InputFileDirectory));
         OnPropertyChanged(nameof(InputMediaBadge));
         OnPropertyChanged(nameof(InputMediaMetaLine));
-        OnPropertyChanged(nameof(CanStartAnalysis));
+        NotifyAnalysisAvailability();
 
         CheckingSceneCache = !string.IsNullOrWhiteSpace(value);
         if (CheckingSceneCache)
@@ -1044,11 +1081,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnCheckingSceneCacheChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanStartAnalysis));
-        OnPropertyChanged(nameof(AnalysisStartLabel));
-    }
+    partial void OnCheckingSceneCacheChanged(bool value) => NotifyAnalysisAvailability();
 
     private async Task RestoreAnalysisAsync(string input, long version)
     {
@@ -1630,6 +1663,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (IsBusy || string.IsNullOrWhiteSpace(InputMediaPath)) return;
 
         var inputVersion = _inputVersion;
+        if (_workerClient is WorkerProcessClient)
+        {
+            if (!supplementOnly && PreparingAnalysisDependencies) return;
+            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
+            if (inputVersion != _inputVersion || IsBusy || _disposed) return;
+        }
         var settings = BuildCurrentSettings();
         var errors = settings.Validate();
         if (errors.Count > 0)
@@ -1645,24 +1684,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             if (!IsFfmpegReady)
             {
-                await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
-                if (!IsFfmpegReady)
-                {
+                if (!IsDownloadingModels)
                     OpenFfmpegMissingPrompt();
-                    return;
-                }
+                return;
             }
 
             var resolvedModelsDir = settings.ModelsDirectory;
             var requiredIds = ModelCatalog.GetRequiredComponents(settings);
-            var checks = await Task.Run(() => ModelCatalog.InspectModels(settings, resolvedModelsDir));
-            var missingNames = checks
+            var missingNames = EnvironmentChecks
                 .Where(c => (supplementOnly ? c.Id == ModelComponentIds.ClapHtsat : requiredIds.Contains(c.Id)) && !c.IsReady)
                 .Select(c => c.Name)
                 .ToList();
 
             if (missingNames.Count > 0)
             {
+                if (IsDownloadingModels) return;
                 var summary = missingNames.Count == 1
                     ? $"{missingNames[0]} 尚未安装"
                     : $"以下必需模型尚未安装：{string.Join("、", missingNames)}";
@@ -1931,17 +1967,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             var liveRow = ModelAssets.FirstOrDefault(m => string.Equals(m.ComponentId, row.ComponentId, StringComparison.OrdinalIgnoreCase)) ?? row;
-            await DownloadSingleModelCoreAsync(liveRow, ct, batchPrefix: null);
+            await DownloadSingleModelCoreAsync(liveRow, ResolvedModelsDirectory, ct, batchPrefix: null);
         }
         finally
         {
             IsDownloadingModels = false;
-            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
         }
     }
 
     private async Task<bool> DownloadSingleModelCoreAsync(
         ModelAssetRowViewModel row,
+        string modelsRoot,
         CancellationToken ct,
         string? batchPrefix)
     {
@@ -1978,12 +2014,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     DispatchUi(() =>
                     {
+                        if (!row.IsDownloading || ct.IsCancellationRequested) return;
                         var filePct = info.TotalBytes is > 0
                             ? Math.Clamp(info.BytesReceived * 100.0 / info.TotalBytes.Value, 0, 100)
                             : 0;
                         var overallPct = hasExactTotal && totalExpectedBytes > 0
                             ? Math.Clamp((prevBytes + Math.Min(info.BytesReceived, asset.ExpectedSizeBytes!.Value)) * 100.0 / totalExpectedBytes, 0, 100)
                             : (fileIdx * 100.0 + filePct) / items.Count;
+                        // 临时文件校验并就位后，才向界面报告 100%。
+                        overallPct = Math.Min(overallPct, 99);
                         row.DownloadProgress = overallPct;
                         ProgressPercent = overallPct;
                         var mbDone = info.BytesReceived / (1024.0 * 1024.0);
@@ -1991,23 +2030,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                             ? string.Create(CultureInfo.InvariantCulture, $" / {info.TotalBytes.Value / (1024.0 * 1024.0):0.0} MB")
                             : string.Empty;
                         row.StatusText = string.Create(CultureInfo.InvariantCulture, $"{info.Status} ({fileIdx + 1}/{items.Count}) · {info.FileName} ({mbDone:0.0} MB{mbTotal})");
-                        StatusText = string.IsNullOrEmpty(batchPrefix)
+                        StatusText = info.Status == "校验中" ? $"正在校验 {row.DisplayName}…"
+                            : string.IsNullOrEmpty(batchPrefix)
                             ? $"正在下载 {row.DisplayName} · {overallPct:0}%"
                             : $"正在补齐模型 {batchPrefix} · {row.DisplayName} · {overallPct:0}%";
                     });
                 });
 
-                var modelsRoot = ResolvedModelsDirectory;
                 await Task.Run(() => downloader.DownloadAssetAsync(asset, modelsRoot, progress, maxRetries: 3, ct), ct);
                 if (hasExactTotal) completedExpectedBytes += asset.ExpectedSizeBytes!.Value;
             }
 
-            row.DownloadProgress = 100;
-            AppendLog($"模型已就绪：{row.DisplayName}");
-            StatusText = string.IsNullOrEmpty(batchPrefix)
-                ? $"{row.DisplayName} 下载完成"
-                : $"{row.DisplayName} {batchPrefix} 下载完成";
-            return true;
+            StatusText = $"正在检查 {row.DisplayName} 的安装状态…";
         }
         catch (OperationCanceledException)
         {
@@ -2027,7 +2061,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             row.IsDownloading = false;
             row.IsQueued = false;
+            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
         }
+
+        if (!string.Equals(modelsRoot, ResolvedModelsDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            StatusText = $"{row.DisplayName} 已下载至 {modelsRoot}，当前模型目录已更改";
+            return false;
+        }
+        if (!row.IsReady)
+        {
+            StatusText = $"{row.DisplayName} 安装校验未通过，请查看模型页";
+            AppendLog(StatusText);
+            return false;
+        }
+
+        row.DownloadProgress = 100;
+        ProgressPercent = 100;
+        AppendLog($"模型已就绪：{row.DisplayName}");
+        StatusText = $"{row.DisplayName} 下载完成";
+        return true;
     }
 
     [RelayCommand]
@@ -2043,11 +2096,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             await DownloadFfmpegCoreAsync(ct);
+            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
         }
         finally
         {
             IsDownloadingModels = false;
-            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
         }
     }
 
@@ -2093,7 +2146,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             FfmpegDownloadProgress = 100;
             FfmpegDownloadDetailText = "FFmpeg 下载并安装完成";
             IsFfmpegPromptOpen = false;
-            StatusText = "FFmpeg 已就绪，可开始场景分析";
+            StatusText = "FFmpeg 已安装并就绪";
             AppendLog($"FFmpeg 安装完成：{status.Summary}");
             return true;
         }
@@ -2132,17 +2185,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (IsDownloadingModels || IsDownloadingFfmpeg) return;
 
-        var targetIds = ModelAssets
-            .Where(m => m.IsRequired && !m.IsReady)
-            .Select(m => m.ComponentId)
-            .ToList();
-
-        if (IsFfmpegReady && targetIds.Count == 0)
-        {
-            StatusText = "当前配置所需的 FFmpeg 与离线模型均已就绪";
-            return;
-        }
-
         _activeDownloadCts?.Dispose();
         _activeDownloadCts = new CancellationTokenSource();
         var ct = _activeDownloadCts.Token;
@@ -2150,6 +2192,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         try
         {
+            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
+            if (ct.IsCancellationRequested || _disposed) return;
+            var modelsRoot = ResolvedModelsDirectory;
+            var targetIds = ModelAssets.Where(m => m.IsRequired && !m.IsReady).Select(m => m.ComponentId).ToList();
+            if (IsFfmpegReady && targetIds.Count == 0)
+            {
+                StatusText = "当前配置所需的 FFmpeg 与离线模型均已就绪";
+                return;
+            }
+
             foreach (var id in targetIds)
             {
                 var queuedRow = ModelAssets.FirstOrDefault(m => string.Equals(m.ComponentId, id, StringComparison.OrdinalIgnoreCase));
@@ -2169,11 +2221,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     return;
             }
 
-            var completedCount = 0;
             for (int i = 0; i < targetIds.Count; i++)
             {
                 if (ct.IsCancellationRequested)
-                    break;
+                    return;
+                if (!string.Equals(modelsRoot, ResolvedModelsDirectory, StringComparison.OrdinalIgnoreCase))
+                {
+                    StatusText = "模型目录已更改，已停止本次批量下载";
+                    return;
+                }
 
                 var liveRow = ModelAssets.FirstOrDefault(m => string.Equals(m.ComponentId, targetIds[i], StringComparison.OrdinalIgnoreCase));
                 if (liveRow is null || liveRow.IsReady)
@@ -2182,19 +2238,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     continue;
                 }
 
-                var ok = await DownloadSingleModelCoreAsync(liveRow, ct, batchPrefix: $"({i + 1}/{targetIds.Count})");
-                if (ok) completedCount++;
-
-                // 每完成一个立即原地刷新就绪徽章与侧边栏计数，保持后续队列行实例与状态完好
-                await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
-
-                if (!ok || ct.IsCancellationRequested)
-                    break;
+                if (!await DownloadSingleModelCoreAsync(liveRow, modelsRoot, ct, batchPrefix: $"({i + 1}/{targetIds.Count})"))
+                    return;
             }
 
-            if (!ct.IsCancellationRequested && completedCount == targetIds.Count && targetIds.Count > 0)
+            if (!ct.IsCancellationRequested)
             {
-                StatusText = $"全部 {targetIds.Count} 项必需模型已补齐并就绪";
+                StatusText = AreRequiredModelsReady && IsFfmpegReady
+                    ? "当前配置所需的 FFmpeg 与离线模型均已就绪"
+                    : "当前配置仍有缺失组件，请查看模型页";
             }
         }
         finally
@@ -2205,7 +2257,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             IsDownloadingModels = false;
-            await RefreshEnvironmentCoreAsync(forceHardwareReprobe: false);
         }
     }
 
@@ -2377,6 +2428,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
 
+        // 被更新的检测取代时，调用方仍须等最新结果写入界面再读取就绪状态。
+        _latestEnvironmentRefresh = InspectEnvironmentAsync(forceHardwareReprobe);
+        Task pending;
+        do
+        {
+            pending = _latestEnvironmentRefresh;
+            await pending;
+        } while (pending != _latestEnvironmentRefresh);
+    }
+
+    private async Task InspectEnvironmentAsync(bool forceHardwareReprobe)
+    {
         var version = Interlocked.Increment(ref _envRefreshVersion);
         var settings = BuildCurrentSettings();
         var modelsDir = settings.ModelsDirectory;
@@ -2564,6 +2627,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         AreRequiredModelsReady = reqTotal > 0 && reqReady == reqTotal;
+        OnPropertyChanged(nameof(CanStartSupplement));
+        if (AreRequiredModelsReady && ErrorAlertSuggestModelsPage && ErrorAlertTitle == "场景分析未能开始")
+            DismissErrorAlert();
         SidebarModelBadge = AreRequiredModelsReady
             ? $"模型就绪 ({reqReady}/{reqTotal})"
             : $"待下载 ({reqReady}/{reqTotal})";
