@@ -1,93 +1,201 @@
 # ASCliper
 
-纯 C# (.NET 10) 实现的本地 AI 自动化 ASMR 音视频剪辑工具，**完全不依赖 Python 运行时**。
+**本地 AI 自动剪辑 ASMR 音视频工具** — 全程离线运行、免装 Python，Windows 绿色解压即用。
 
-## 核心特性
+面对动辄几小时的 ASMR 录播或音视频素材，ASCliper 会先用本地 AI 一次性识别全片的声音场景，帮你将**掏耳、舔耳、低语**等触发音与**聊天、喝水、音乐、噪音**清晰分开；随后你只需在波形时间轴上试听、勾选想保留的内容，即可一键无损或逐帧导出成片，并同步生成带时间戳的节目单。
 
-- **两阶段「场景分析 → 自由多选试听 → 精准导出」业务模式**：
-  - **第一步（AI 全片场景分析）**：一次扫描并切分出 21 类场景——涵盖 **ASMR 场景**（棉签掏耳、舔耳、唇音、低语/耳语、**娇喘/喘息**、刷麦、摩擦抓挠、道具敲击、揉纸沙沙、心跳、水声、轻笑等）与 **非 ASMR 场景**（聊天杂谈、大笑、喝水休息、呼气气流、背景音乐、突兀撞击、静音残留等），并支持 **识别严格程度（宽松 / 均衡 / 严格）与上下文语气预判**（吸气前兆、话语拖尾与密集聊天合并）。
-  - **第二步（可视化时间轴、试听与自由导出）**：提供交互式场景时间轴色带、按类勾选 + 单段微调、点击任意色块或片段即可原生分段试听，无需重复跑 AI 模型即可多次导出不同剪辑版本，并自动生成同步时间戳节目单（`.txt / .csv / .json`）。
-- **纯 C# (.NET 10) 全栈重构**：Avalonia UI 11 桌面端（原生文件/目录选择、拖放导入、语言确认弹窗、配置/历史记录持久化）、独立 `ASCliper.Worker` 子进程与 Windows Job Object 显存隔离回收、原生 HTTP Range 断点续传与 HF-Mirror 镜像下载器、DSP 特征提取与音视频包级处理全部采用 C# 实现。
-- **全本地无 Python AI 模型推理**：
-  - **语音识别与成片复核**：Whisper large-v3 / Whisper large-v3-turbo（`Whisper.net`）+ **Qwen3-ASR-1.7B + Qwen3-ForcedAligner-0.6B**（`ONNX Runtime` + `Microsoft.ML.Tokenizers` + `LibNMeCab`）
-  - **声学与语义分析**：Silero VAD（ONNX）、AST AudioSet 527 类（ONNX，支持免下载复用旧版 AST 权重）、LAION CLAP 双塔（ONNX，支持静态 Prompt 向量缓存）
-- **多显卡硬件加速**：
-  - 优先支持 **NVIDIA CUDA**（ONNX Runtime CUDA 12 + Whisper.net CUDA 12 + FFmpeg NVENC）
-  - 同时内置 **DirectML + Vulkan** 兼容通道（AMD / Intel / 核显或未安装 CUDA Toolkit 的 N 卡开箱即用），自动兜底 CPU
-- **无损 / 单帧精确音视频导出**：基于 `FFmpeg.AutoGen` 的包级无损复制与逐包 SHA-256 核验、精确单帧切割重编码、流式采样级首尾/接缝淡化、FLAC / 32-bit Float WAV (RF64) / AAC 输出。
+## 为什么好用
 
-### 导出时的音频过渡与短段过滤
+- **开箱即用，全程离线**：纯 C# (.NET 10) 编写，不依赖 Python；便携版已内置 FFmpeg 与加速运行库，所有分析与剪辑均在本地完成，不上传任何素材。
+- **一次分析，多次导出**：AI 扫描结果与你的勾选记录按素材自动缓存，下次打开秒恢复；无需重跑模型，即可反复改选并导出不同主题版本（如“纯掏耳版”“纯低语助眠版”）。
+- **细粒度场景识别**：内置 **38 类** ASMR 与直播干扰场景，支持波形可视化试听、一键快捷配方和单段微调。
+- **全显卡自动加速**：优先使用 NVIDIA CUDA，AMD / Intel 显卡（或未装 CUDA 的 N 卡）自动走 DirectML + Vulkan，无独显自动回退 CPU。
 
-场景筛选支持单独选择口腔吸吮、吞咽、成人道具振动和成人道具摩擦。后两类按声音推测，无法据此确认物品用途。
+---
 
-再次打开同一素材会自动读取分析缓存。旧版时间轴上方可选「补跑 4 类」，仅对原有 ASMR 触发音（不含已确认的耳语）和待确认片段运行新增类别的 CLAP 匹配。已确认的聊天、饮水、音乐和其他干扰声保持不变。补跑不拆分片段，不重新转写或执行 AST 扫描。缺少分析轨时需从原素材重新提取。每 32 段保存一次进度，停止后可继续。补充结果写在原缓存旁的 `scene-supplement.json`，保留 `scene-analysis.json`。需要改变语言、识别严格度或重新划分场景时，可在参数抽屉中选择「完整重新分析」。
+## 快速上手（3 步出片）
 
-场景标签、快捷组合和手动保留或剪除的片段会按素材自动保存到 `data/cache/<素材指纹>/scene-selection.json`。下次打开同一素材时自动恢复，切换素材或正常退出前会保存最后一次操作。补跑或完整重分析后，类别选择继续生效，逐段选择只应用于编号和起止时间均匹配的片段。导出清理临时文件时会保留勾选记录。
+### 第 1 步：下载并启动
 
-命令行使用 `ascliper analyze <素材路径> --supplement [--cache 缓存根目录]`。未找到匹配缓存时会停止，不会自动转为全片分析。
+1. 前往 [GitHub Releases](https://github.com/0xddy/ASCliper/releases) 下载最新 Windows x64 便携包（`ASCliper-full-win-x64-native.zip`）。
+2. 解压到任意目录，双击运行 `ASCliper.App.exe`。
 
-未保留背景音乐时，导出会对音乐前后 30 秒内、不超过 12 秒的独立 ASMR 片段做局部声学复查。手动强制包含的片段和「精准原界」跳过此项检查。缺少 AST 模型时沿用缓存并记录提示。
+### 第 2 步：补齐离线模型（仅首次需要）
 
-在工作台底部打开导出设置即可调整，无需重新分析场景。默认开启「自适应音频过渡」，按实际切口前后各 180 毫秒的电平差调整淡化。相近时约 18 毫秒，差异明显时较响一侧最长 300 毫秒。过渡不缩短成片，开启时音频会重新编码，无损快切仍保留原视频包。
+1. 打开软件顶部的 **「模型」** 页面。
+2. 国内网络建议将下载线路切换为 **「国内加速镜像」**（HF-Mirror；如需代理，可在 **「设置 → 网络与代理」** 中配置）。
+3. 点击右上角 **「一键补齐缺失模型」**，等待自动下载完成（支持断点续传；若本地已有旧版 AST 权重，也可通过目录右侧 `…` 菜单直接导入）。
 
-「最短片段」默认 3 秒。独立短段、连续碎片和长段两端的碎片会被剔除。两段长动作之间连续的短标签保留原声，避免新增切口。若至少八成有声帧以高频或低频为主，短段筛选阈值提高到 1.5 倍。压缩静音和对齐视频关键帧后还会再次检查。工作台按时长预估，最终以导出的剪辑对照表为准。
+### 第 3 步：导入素材、筛选并导出
 
-将「最短片段」设为 0 可关闭这项过滤。「精准原界」也跳过该过滤。命令行导出支持 `--min-clip 3` 和 `--no-join-fade`。
+1. 在 **「剪辑」** 页面拖入音视频文件（支持 `MP4 / MKV / MOV / FLAC / WAV / M4A / MP3` 等，或按 `Ctrl+O` 选择）。
+2. 选择识别严格度（默认 **「均衡」**，推荐），点击开始场景分析。
+3. 分析完成后，在时间轴和场景标签中自由筛选：
+   - **一键配方**：支持「仅留 ASMR」「掏耳 + 舔耳」「低语 + 心跳」「仅留杂谈」等快捷组合。
+   - **试听微调**：点击波形色块或片段即可原生试听，随时单独保留或剪除任意片段。
+4. 在底部选择输出方式（跟随原素材 / 仅音频 / 保留视频、无损快切 / 逐帧精切、音频格式），点击 **「导出选中成片」** 即可完成，同时可自动生成 `.txt / .csv / .json` 时间戳节目单。
 
-## 技术文档
+---
 
-详见完整架构与技术方案：[docs/TECHNICAL_DESIGN.md](docs/TECHNICAL_DESIGN.md)
+## 支持识别哪些声音场景？
 
-## 快速构建与测试
+ASCliper 内置 **38 类**场景标签（24 类 ASMR 触发音 + 13 类常见非 ASMR / 干扰声 + 1 类待确认）：
 
-要求：安装 [.NET 10 SDK](https://dotnet.microsoft.com/)（Windows x64）。
+| 分组 | 包含场景 |
+| --- | --- |
+| **耳部与人声触发** | 棉签掏耳、舔耳、吹耳、揉耳按摩、低语/耳语、娇喘/喘息、亲吻、轻笑、心跳 |
+| **口腔触发** | 口腔吸吮、唇音、吞咽、咀嚼/吃播脆响 |
+| **道具与材质触发** | 刷麦、摩擦/抓挠、道具敲击、揉纸/搓袋、写字/翻书、剪刀/剪发梳头、喷雾/泡沫气泡、水声/液体、成人道具振动\*、成人道具摩擦\*、混合 ASMR |
+| **非 ASMR 与干扰**（默认剪除，可手动勾回） | 聊天杂谈、唱歌/哼唱、大笑、咳嗽/清嗓喷嚏、喝水/瓶盖休息、呼气/烟雾气流、礼物音效/提示音、挪椅/调麦走动、键盘/鼠标操作、背景音乐、物品掉落/撞击、风扇/空调噪声、长静音/空白背景 |
+| **待人工复听** | 未知/待确认（建议试听后自行决定保留或剪除） |
+
+> \* 「成人道具振动」与「成人道具摩擦」仅根据声音特征推测，无法据此确认实际物品用途。
+
+---
+
+## 常用功能与导出细节
+
+### 识别严格度与语气预判
+
+- **宽松**：优先保留细微触发音与短片段，适合触发音轻柔、对话很少的素材。
+- **均衡（推荐）**：开启「上下文语气预判」，自动避开说话前的吸气和句尾拖尾，在低音量谷值平滑收切。
+- **严格**：提高 ASMR 确认门槛并合并密集杂谈，追求最干净的纯 ASMR 听感。
+
+### 导出设置（随时可调，无需重新分析）
+
+在工作台底部展开导出设置，即可调整以下选项：
+
+- **视频与音频格式**：
+  - 支持 **无损快切**（原编码直接复制，速度极快）与 **逐帧精切**（单帧精准重编码）。
+  - 音频支持 **保持原格式**、**FLAC 无损**、**32-bit Float WAV (RF64)**、**AAC**。
+- **自适应音频过渡**（默认开启）：
+  - 根据切口前后各 180ms 的音量差自动决定淡化时长（音量相近约 18ms，差异明显时较响一侧最长 300ms），避免突兀跳切且**不缩短成片时长**。
+  - 开启时仅音频重新编码，「无损快切」仍保留原视频画面不重编码。
+- **最短片段过滤**（默认 `3` 秒）：
+  - 自动过滤孤立短段、连续碎片和长段边缘的零碎片段；高频或低频占主导（≥80% 有声帧）的短段阈值自动提高到 1.5 倍；压缩静音与对齐关键帧后会再次检查。
+  - 夹在两段长动作之间的连续短标签会保留原声，避免平白多出切口。
+  - 将「最短片段」设为 `0` 或把切点过渡切为 **「精准原界」** 可关闭过滤。
+- **背景音乐边缘复查 & 残留人声复核**：
+  - 未勾选「背景音乐」时，导出会自动对音乐前后 30 秒内不超过 12 秒的零散 ASMR 片段做局部声学复查（手动强制包含的片段与「精准原界」跳过）。
+  - 未勾选「聊天杂谈」且开启复核时，导出会自动复检成片，尽量避免漏网说话声。
+
+### 缓存恢复与旧缓存「补跑 4 类」
+
+- **自动记住勾选**：每个素材的场景标签、快捷组合和单段保留/剪除记录都会自动保存在 `data/cache/<素材指纹>/scene-selection.json`，切换素材、退出程序或导出清理临时文件均不会丢失。
+- **旧缓存快速补跑**：打开旧版分析缓存时，时间轴上方会显示 **「补跑 4 类」** 按钮，仅对原有 ASMR 片段（不含已确认的耳语）和待确认片段补充识别「口腔吸吮、吞咽、成人道具振动、成人道具摩擦」，不拆分原片段、不重跑语音转写与 AST 扫描。每 32 段自动保存进度，中途停止可继续；结果写入同目录 `scene-supplement.json`（保留原 `scene-analysis.json`）。
+- 如需更改语言、识别严格度或重新切分时间轴，可在时间轴右上方的参数抽屉中点击 **「完整重新分析」**。
+
+---
+
+## 显卡加速与本地模型
+
+### 硬件加速（自动选择，无需手动配置）
+
+| 硬件环境 | 加速通道 | 说明 |
+| --- | --- | --- |
+| **NVIDIA 显卡** | CUDA 12 + NVENC | 速度最快，需要兼容的显卡驱动、CUDA 12 与 cuDNN 9 环境 |
+| **AMD / Intel 显卡**（或未装 CUDA 的 N 卡） | DirectML + Vulkan | 开箱即用，免装 CUDA Toolkit |
+| **无独立显卡** | CPU | 自动兜底运行 |
+
+### 内置模型清单
+
+所有模型均可在软件 **「模型」** 页一键下载：
+
+| 模型 | 用途 | 约占空间 | 说明 |
+| --- | --- | --- | --- |
+| **Silero VAD** | 语音活动检测 | ~2 MB | 默认必需 |
+| **AST AudioSet** | 527 类声学事件识别 | ~331 MB | 默认必需，支持导入本地已有权重 |
+| **LAION CLAP** | 声音语义细分类 | ~590 MB | 默认必需 |
+| **Whisper large-v3** | 语音识别与成片复核 | ~2.9 GB | 默认语音模型，准确度高 |
+| **Whisper large-v3-turbo** | 语音识别（轻量加速版） | ~1.5 GB | 可选，速度更快 |
+| **Qwen3-ASR-1.7B + ForcedAligner-0.6B** | 中文/多语语音识别与对齐 | ~2.9 GB | 可选，切换为 Qwen3-ASR 时需要 |
+
+---
+
+## 软件更新
+
+- **应用内一键升级**：进入 **「设置 → 软件更新」**，检测到新版后点击 **「更新并重启」** 即可自动完成升级。
+- **自动更新**：打开 **「自动安装更新」** 后，每次启动程序且工作台空闲时会自动下载并升级。
+- **安全与保留数据**：下载支持断点续传与 SHA-256 校验，仅替换程序文件，**完整保留你的个人设置、分析缓存与本地模型**。
+- **首次从旧版迁移**：先关闭旧程序，将新版 ZIP 解压覆盖到原程序目录即可，之后便可直接使用应用内更新。
+
+---
+
+## 进阶：命令行用法 (CLI)
+
+便携包目录中包含 `ASCliper.Cli.exe`，可用于批量处理、环境诊断或自动化脚本（源码开发时可将 `ASCliper.Cli.exe` 替换为 `dotnet run --project src/ASCliper.Cli --`）：
+
+```powershell
+# 检查硬件加速、FFmpeg 与本地模型状态
+.\ASCliper.Cli.exe doctor
+
+# 查看全部内置场景名称（供 --keep 参数使用）与模型清单
+.\ASCliper.Cli.exe scenes
+.\ASCliper.Cli.exe models
+
+# 1. 全片场景分析
+.\ASCliper.Cli.exe analyze <素材路径> --strictness balanced --out scene-analysis.json
+
+# 仅对已有旧缓存补跑新增 4 类（未找到匹配缓存时会直接停止，不会触发全片重跑）
+.\ASCliper.Cli.exe analyze <素材路径> --supplement --cache .\data\cache
+
+# 2. 按指定场景导出成片（支持 --min-clip 设定最短片段秒数、--no-join-fade 关闭自适应过渡）
+.\ASCliper.Cli.exe export scene-analysis.json --out .\output --keep EarCleaning,EarLicking,BreathMoan --min-clip 3
+```
+
+---
+
+## 开发者：从源码构建与打包
+
+### 环境要求
+
+- Windows x64，安装 [.NET 10 SDK](https://dotnet.microsoft.com/)。
+
+### 构建、测试与运行
 
 ```powershell
 dotnet restore ASCliper.slnx
 dotnet build ASCliper.slnx
 dotnet test ASCliper.slnx
-```
 
-运行 CLI 诊断、场景清单与端到端命令：
-
-```powershell
-dotnet run --project src/ASCliper.Cli -- doctor
-dotnet run --project src/ASCliper.Cli -- scenes
-dotnet run --project src/ASCliper.Cli -- verify-ast <ast-model-dir>
-dotnet run --project src/ASCliper.Cli -- analyze <input-media> --strictness balanced --out scene-analysis.json
-dotnet run --project src/ASCliper.Cli -- export scene-analysis.json --out ./output --keep EarCleaning,EarLicking,BreathMoan
-```
-
-启动 Avalonia 桌面应用：
-
-```powershell
+# 启动桌面应用
 dotnet run --project src/ASCliper.App
+
+# 实测 AST ONNX 多后端推理（可选）
+dotnet run --project src/ASCliper.Cli -- verify-ast <ast-model-dir>
 ```
 
-## 绿色便携版打包发布
+### 发布便携版
 
-### GitHub Actions 手动发布 Full 版
+#### 方式一：GitHub Actions 手动发布（推荐）
 
-打开 [Full Windows Release](https://github.com/0xddy/ASCliper/actions/workflows/full-release.yml)，选择 **Run workflow**，保留默认分支 `main` 并运行。每次运行使用所选分支触发时的提交，普通推送不会发布。重新运行旧任务仍会使用旧提交，编译最新代码请从工作流页面发起新运行。
+打开 [Full Windows Release](https://github.com/0xddy/ASCliper/actions/workflows/full-release.yml)，点击 **Run workflow** 并保留默认分支 `main` 运行：
 
-工作流构建一个 Windows x64 Native AOT 程序 ZIP，包含桌面应用、Worker、CLI、FFmpeg、CPU 和 GPU 推理运行库。模型可在应用的「模型」页面下载或导入。每个 Release 的标签采用 `full-运行编号.尝试编号`，ZIP 的 SHA-256 随发布说明提供。
+- 普通推送不会触发发布；编译最新代码请发起新运行（重跑旧任务仍会使用旧提交）。
+- 工作流会构建包含 App、Worker、CLI、FFmpeg 及全后端运行库的 Windows x64 Native AOT ZIP（不含模型），自动创建标签为 `full-运行编号.尝试编号` 的 Release，并附带 SHA-256 校验值。
 
-首次从旧版升级时，关闭旧程序，将 ZIP 解压到原程序目录。之后进入「设置 → 软件更新」，点击「更新并重启」即可安装新版。程序启动时会检查公开的 GitHub Release。打开「自动安装更新」后，启动时工作台空闲即可自动升级。下载中断会自动重试并续传，通过 SHA-256 校验后再替换程序文件，保留个人设置、分析缓存和模型。
+#### 方式二：本地构建便携包
 
-本地生成程序 ZIP 需安装 .NET 10 SDK、Visual Studio C++ 桌面开发工具链、Windows SDK 和 PowerShell 7.2+。运行 `pwsh -File ./scripts/New-FullRelease.ps1`，输出位于 `dist/releases/`。
+- **完整 Release ZIP**（需安装 VS C++ 桌面开发工具链、Windows SDK、PowerShell 7.2+，输出至 `dist/releases/`）：
+  ```powershell
+  pwsh -File ./scripts/New-FullRelease.ps1
+  ```
+- **自定义便携版**（使用 [scripts/Publish-Portable.ps1](scripts/Publish-Portable.ps1)，自动写入 `PORTABLE.txt`，配置与缓存保存在同目录 `data/`）：
+  ```powershell
+  # 完整加速版（CUDA 12 + DirectML + Vulkan + CPU）
+  powershell -ExecutionPolicy Bypass -File .\scripts\Publish-Portable.ps1 `
+      -Edition Full -SelfContained -CreateZip `
+      -FfmpegPath "path\to\ffmpeg.exe"
 
-### 其他打包选项
+  # 精简通用版（DirectML + Vulkan + CPU，剔除 CUDA 原生库，体积缩减约 80%）
+  powershell -ExecutionPolicy Bypass -File .\scripts\Publish-Portable.ps1 `
+      -Edition Universal -SelfContained -CreateZip `
+      -FfmpegPath "path\to\ffmpeg.exe"
+  ```
 
-使用内置 PowerShell 脚本 [scripts/Publish-Portable.ps1](scripts/Publish-Portable.ps1) 一键构建免 Python 绿色便携版（输出目录自动写入 `PORTABLE.txt`，偏好设置与缓存保存在同目录 `data/config/` 与 `data/cache/`）：
+---
 
-```powershell
-# 1. 完整加速版（CUDA 12 + DirectML + Vulkan + CPU，可附带 FFmpeg 与 CUDA 12 侧载运行库）
-powershell -ExecutionPolicy Bypass -File .\scripts\Publish-Portable.ps1 `
-    -Edition Full -SelfContained -CreateZip `
-    -FfmpegPath "path\to\ffmpeg.exe"
+## 更多文档
 
-# 2. 精简通用版（DirectML + Vulkan + CPU，自动剔除 CUDA 原生大体积库，体积缩减约 80%）
-powershell -ExecutionPolicy Bypass -File .\scripts\Publish-Portable.ps1 `
-    -Edition Universal -SelfContained -CreateZip `
-    -FfmpegPath "path\to\ffmpeg.exe"
-```
+- 架构与技术实现细节：[docs/TECHNICAL_DESIGN.md](docs/TECHNICAL_DESIGN.md)
+- 本地离线模型许可说明：[docs/model-licenses/README.md](docs/model-licenses/README.md)
