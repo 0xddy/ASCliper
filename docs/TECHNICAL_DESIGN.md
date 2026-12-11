@@ -157,34 +157,34 @@ flowchart TD
 
 ### 5.1 场景分类体系（可扩展 Scene Catalog）
 
-分析阶段将整条音视频时间轴切分为连续且带置信度与证据摘要的场景片段（`SceneSegment`），归类为两大分组：
+分析阶段将音视频时间轴切分为带置信度和证据摘要的连续片段（`SceneSegment`）。每个片段归入 ASMR、非 ASMR 或待复听。下表列举部分场景的识别方式。[完整的 38 类场景清单](../README.md#支持识别哪些声音场景)
 
 | 分组 | 场景标识 (`SceneCategory`) | 显示名称 | 默认勾选 | 核心识别模型协作 |
 |---|---|---|---|---|
-| **ASMR 场景** | `EarCleaning` | 棉签掏耳 / 采耳 | ✅ | CLAP 细粒度掏耳/棉签 Prompt + AST 摩擦/近麦纹理 |
-| **ASMR 场景** | `EarLicking` | 舔耳 / 湿润口腔音 | ✅ | CLAP 湿润口腔/舔耳 Prompt + AST `Squish/Squelch/Mouth` |
-| **ASMR 场景** | `MouthClicks` | 唇音 / 干口腔轻响 | ✅ | CLAP 干口腔/唇音 Prompt + AST 口腔纹理 |
-| **ASMR 场景** | `Whispering` | 低语 / 耳语 | ✅ | AST `Whispering` + CLAP 耳语 vs 普通说话对比 + ASR 文本摘要 |
-| **ASMR 场景** | `BreathMoan` | 娇喘 / 喘息 | ✅ | CLAP 轻柔喘息/娇喘 Prompt + AST `Pant/Sigh/Gasp/Moan`（与高声喊叫分离） |
-| **ASMR 场景** | `Brushing` | 刷麦 / 轻刷 | ✅ | CLAP 刷麦 Prompt + AST 刷擦特征 |
-| **ASMR 场景** | `RubbingScratching` | 摩擦 / 抓挠 | ✅ | CLAP 摩擦抓挠 Prompt + AST `Rub/Scratch/Scrape` |
+| **ASMR 场景** | `EarCleaning` | 掏耳 | ✅ | CLAP 细粒度掏耳/棉签 Prompt + AST 摩擦/近麦纹理 |
+| **ASMR 场景** | `EarLicking` | 舔耳 | ✅ | CLAP 湿润口腔/舔耳 Prompt + AST `Squish/Squelch/Mouth` |
+| **ASMR 场景** | `MouthClicks` | 唇舌轻响 | ✅ | CLAP 干口腔/唇音 Prompt + AST 口腔纹理 |
+| **ASMR 场景** | `Whispering` | 耳语 | ✅ | AST `Whispering` + CLAP 耳语 vs 普通说话对比 + ASR 文本摘要 |
+| **ASMR 场景** | `BreathMoan` | 喘息与轻声呻吟 | ✅ | CLAP 轻柔喘息/娇喘 Prompt + AST `Pant/Sigh/Gasp/Moan`（与高声喊叫分离） |
+| **ASMR 场景** | `Brushing` | 刷麦 | ✅ | CLAP 刷麦 Prompt + AST 刷擦特征 |
+| **ASMR 场景** | `RubbingScratching` | 轻搓与抓挠 | ✅ | CLAP 摩擦抓挠 Prompt + AST `Rub/Scratch/Scrape` |
 | **ASMR 场景** | `Tapping` | 道具敲击 | ✅ | CLAP 规律敲击 Prompt + AST `Tap/Knock` 连续性 |
-| **ASMR 场景** | `Crinkling` | 揉纸 / 搓袋沙沙声 | ✅ | CLAP 沙沙声 Prompt + AST `Crackle/Rustle/Crinkling` |
+| **ASMR 场景** | `Crinkling` | 揉纸与搓袋 | ✅ | CLAP 沙沙声 Prompt + AST `Crackle/Rustle/Crinkling` |
 | **ASMR 场景** | `Heartbeat` | 心跳 | ✅ | CLAP 心跳 Prompt + AST `Heart sounds, heartbeat` |
-| **ASMR 场景** | `WaterLiquid` | 水声 / 液体 ASMR | ✅ | CLAP 轻柔水声 Prompt（排除饮水吞咽） |
+| **ASMR 场景** | `WaterLiquid` | 滴水与流水 | ✅ | CLAP 轻柔水声 Prompt（排除饮水吞咽） |
 | **ASMR 场景** | `SoftLaughter` | 轻笑 | ✅ | AST `Giggle/Snicker/Chuckle` |
 | **ASMR 场景** | `MixedAsmr` | 混合 ASMR | ✅ | 多类 ASMR 正向分数接近且无干扰否决 |
-| **非 ASMR 场景** | `Chatting` | 聊天杂谈 / 普通说话 | ❌ | Whisper / Qwen3-ASR + ForcedAligner 词级边界 + AST/CLAP 普通说话 |
-| **非 ASMR 场景** | `LoudLaughter` | 大笑 / 情绪爆发 | ❌ | AST `Belly laugh/Shout/Screaming` |
-| **非 ASMR 场景** | `DrinkingBreak` | 喝水 / 拧瓶盖休息 | ❌ | CLAP 饮水+吞咽+瓶盖顺序核验 + AST 液体/杯具 |
-| **非 ASMR 场景** | `VapingAirflow` | 呼气 / 烟雾气流 | ❌ | AST `Spray/Steam/Hiss/Sizzle` + 呼吸上下文 |
+| **非 ASMR 场景** | `Chatting` | 聊天杂谈 | ❌ | Whisper / Qwen3-ASR + ForcedAligner 词级边界 + AST/CLAP 普通说话 |
+| **非 ASMR 场景** | `LoudLaughter` | 大笑与惊呼 | ❌ | AST `Belly laugh/Shout/Screaming` |
+| **非 ASMR 场景** | `DrinkingBreak` | 喝水休息 | ❌ | CLAP 饮水+吞咽+瓶盖顺序核验 + AST 液体/杯具 |
+| **非 ASMR 场景** | `VapingAirflow` | 抽吸与长吐气 | ❌ | AST `Spray/Steam/Hiss/Sizzle` + 呼吸上下文 |
 | **非 ASMR 场景** | `BackgroundMusic` | 背景音乐 | ❌ | AST `Music` + CLAP 音乐描述 |
-| **非 ASMR 场景** | `SuddenImpact` | 物品掉落 / 突兀撞击 | ❌ | AST 撞击标签 + 局部能量突变检测 |
-| **非 ASMR 场景** | `SilenceOrNoise` | 长静音 / 空白背景残留 | ❌ | 20ms 多声道 RMS/Peak + 音色突降过渡检查 |
-| **待确认** | `Uncertain` | 未知 / 待复听片段 | ❌ | 低相似度或 ASR 对齐异常，由用户自行试听决定是否勾选 |
+| **非 ASMR 场景** | `SuddenImpact` | 掉落与撞击 | ❌ | AST 撞击标签 + 局部能量突变检测 |
+| **非 ASMR 场景** | `SilenceOrNoise` | 长静音与底噪 | ❌ | 20ms 多声道 RMS/Peak + 音色突降过渡检查 |
+| **待确认** | `Uncertain` | 待复听 | ❌ | 低相似度或 ASR 对齐异常，由用户自行试听决定是否勾选 |
 
 > [!TIP]
-> **一次分析，多次自由导出**：分析结果按媒体指纹持久化缓存为 `scene-analysis.json`。用户既可以只勾「棉签掏耳 + 舔耳」导出助眠纯享版，也可以立刻改勾「低语 + 心跳」再导出第二版，甚至反向只勾「聊天杂谈」导出杂谈切片——**完全无需重复跑 AI 模型**！
+> 分析结果按媒体指纹保存在 `scene-analysis.json`。勾选「掏耳」和「舔耳」导出后，可以改选「耳语」和「心跳」，或单独勾选「聊天杂谈」，直接从同一份分析结果导出。
 
 ### 5.2 两阶段核心流程
 

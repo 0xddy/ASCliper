@@ -298,10 +298,10 @@ public sealed class SceneTimelineBar : Control
 
     private static void DrawCategoryLabelPill(DrawingContext context, double x1, double segTop, double segW, SceneCategory category, Color baseColor)
     {
-        var shortName = SceneCatalog.Get(category).DisplayName.Split(" / ")[0];
+        var name = SceneCatalog.Get(category).DisplayName;
         var labelBrush = new SolidColorBrush(baseColor);
         var ft = new FormattedText(
-            shortName,
+            name,
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
             LabelTypeface,

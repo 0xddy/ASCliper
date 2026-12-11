@@ -38,17 +38,48 @@ public sealed class AstFeatureExtractor
     public float[] Extract(ReadOnlySpan<float> pcm16k)
     {
         var output = new float[MaxLengthFrames * NumMelBins];
+        ExtractFrames(pcm16k, output, 0, FrameCount(pcm16k.Length));
+        return output;
+    }
+
+    private static int FrameCount(int length) => length < FrameLength ? 0
+        : Math.Min(MaxLengthFrames, 1 + (length - FrameLength) / HopLength);
+
+    /// <summary>从同一音轨读取重叠窗口。返回的特征在下一次读取前有效。</summary>
+    public sealed class WindowReader(AstFeatureExtractor extractor, ReadOnlyMemory<float> audio)
+    {
+        private readonly float[] _features = new float[MaxLengthFrames * NumMelBins];
+        private int _previousStart;
+        private int _previousFrames;
+
+        public ReadOnlySpan<float> Read(int start, int length)
+        {
+            var window = audio.Span.Slice(start, length);
+            var frames = FrameCount(length);
+            var advance = start - _previousStart;
+            var reused = 0;
+            if (advance >= 0 && advance % HopLength == 0)
+            {
+                var first = advance / HopLength;
+                reused = Math.Clamp(_previousFrames - first, 0, frames);
+                if (reused > 0)
+                    _features.AsSpan(first * NumMelBins, reused * NumMelBins).CopyTo(_features);
+            }
+            extractor.ExtractFrames(window, _features, reused, frames);
+            _previousStart = start;
+            _previousFrames = frames;
+            return _features;
+        }
+    }
+
+    private void ExtractFrames(ReadOnlySpan<float> pcm16k, float[] output, int firstFrame, int totalFrames)
+    {
         var numBins = FftSize / 2 + 1;
-
-        var totalFrames = pcm16k.Length >= FrameLength
-            ? Math.Min(MaxLengthFrames, 1 + (pcm16k.Length - FrameLength) / HopLength)
-            : 0;
-
         var frameBuf = new double[FrameLength];
         var spectrum = new Complex[FftSize];
         var power = new double[numBins];
 
-        for (var frameIdx = 0; frameIdx < totalFrames; frameIdx++)
+        for (var frameIdx = firstFrame; frameIdx < totalFrames; frameIdx++)
         {
             var offset = frameIdx * HopLength;
             var mean = 0d;
@@ -104,13 +135,7 @@ public sealed class AstFeatureExtractor
 
         // 对补零帧同样应用 AST 归一化（(0 - mean) / (std * 2)）
         var zeroNorm = (0f - DatasetMean) / (DatasetStd * 2f);
-        for (var frameIdx = totalFrames; frameIdx < MaxLengthFrames; frameIdx++)
-        {
-            var rowOffset = frameIdx * NumMelBins;
-            output.AsSpan(rowOffset, NumMelBins).Fill(zeroNorm);
-        }
-
-        return output;
+        output.AsSpan(totalFrames * NumMelBins).Fill(zeroNorm);
     }
 
     private static double[] BuildHanningWindow(int size)

@@ -96,12 +96,36 @@ public sealed class M1DspAnalysisTests
     }
 
     [Fact]
-    public void ClapSixSecondWindowHasFourSecondSilentTail()
+    public void AstOverlappingWindowsMatchIndependentExtraction()
+    {
+        var random = new Random(16000);
+        var audio = Enumerable.Range(0, 400000).Select(_ => random.NextSingle() - .5f).ToArray();
+        var extractor = new AstFeatureExtractor();
+        var reader = new AstFeatureExtractor.WindowReader(extractor, audio);
+        (int Start, int Length)[] windows = [(0, 96000), (32000, 96000), (64000, 96000),
+            (64000, 8000), (64000, 96000), (64001, 96000), (160, 200000), (160160, 190000),
+            (320160, 399), (320160, 400), (399999, 0)];
+        foreach (var (start, length) in windows)
+            Assert.True(reader.Read(start, length).SequenceEqual(extractor.Extract(audio.AsSpan(start, length))));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(480)]
+    [InlineData(144000)]
+    [InlineData(144017)]
+    [InlineData(288000)]
+    [InlineData(479488)]
+    [InlineData(480017)]
+    public void ClapShortcutsMatchExplicitTenSecondInput(int length)
     {
         var extractor = new ClapFeatureExtractor();
-        var audio = Enumerable.Repeat(0.2f, 6 * ClapFeatureExtractor.TargetSampleRate).ToArray();
+        var random = new Random(48000);
+        var audio = Enumerable.Range(0, length).Select(_ => random.NextSingle() - .5f).ToArray();
         var padded = new float[ClapFeatureExtractor.MaxSamples];
-        audio.CopyTo(padded, 0);
+        if (length >= padded.Length) audio.AsSpan(0, padded.Length).CopyTo(padded);
+        else if (length > 0)
+            for (var offset = 0; offset + length <= padded.Length; offset += length) audio.CopyTo(padded, offset);
         Assert.Equal(extractor.ExtractFrom48k(padded), extractor.ExtractFrom48k(audio));
     }
 

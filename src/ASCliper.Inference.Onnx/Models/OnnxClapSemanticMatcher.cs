@@ -86,8 +86,7 @@ public sealed class OnnxClapSemanticMatcher : ISemanticMatcher
                 var s0 = Math.Clamp((int)Math.Round(w.Start * 16000), 0, span.Length);
                 var s1 = Math.Clamp((int)Math.Round(w.End * 16000), s0, span.Length);
                 var audio48k = ClapFeatureExtractor.Upsample16kTo48kLinear(span[s0..s1]);
-                var mel = _featureExtractor.ExtractFrom48k(audio48k);
-                mel.CopyTo(batchInput.AsSpan(b * specSize, specSize));
+                _featureExtractor.ExtractFrom48k(audio48k, batchInput.AsSpan(b * specSize, specSize));
             });
 
             var tensor = new DenseTensor<float>(batchInput, [batchCount, 1, ClapFeatureExtractor.TimeFrames, ClapFeatureExtractor.NumMelBins]);

@@ -343,7 +343,7 @@ public sealed class M2MediaAndEndToEndPipelineTests
             Assert.True(File.Exists(report2.OutputPath));
             Assert.EndsWith(".wav", report2.OutputPath, StringComparison.OrdinalIgnoreCase);
             Assert.Single(report2.ProgramMenu);
-            Assert.Equal("娇喘 / 喘息", report2.ProgramMenu[0].DisplayLabel);
+            Assert.Equal("喘息与轻声呻吟", report2.ProgramMenu[0].DisplayLabel);
 
             Assert.Equal(2, stubFactory.ReviewDurations.Count);
             Assert.InRange(stubFactory.ReviewDurations[0], report1.OutputDurationSeconds - 0.01, report1.OutputDurationSeconds + 0.01);
@@ -902,6 +902,31 @@ public sealed class M2MediaAndEndToEndPipelineTests
         finally { CleanupTempDir(dir); }
     }
 
+    [FfmpegFact(shared: true)]
+    public async Task ManyGopCutsCopyVideoAndKeepFilteredAudioInSync()
+    {
+        var ffmpeg = TryFindLocalFfmpeg()!;
+        var dir = CreateTempDir();
+        try
+        {
+            var source = Path.Combine(dir, "source.mp4");
+            await RunFfmpegTestAsync(ffmpeg, ["-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25:duration=8",
+                "-f", "lavfi", "-i", "sine=sample_rate=48000:duration=8", "-c:v", "libx264", "-g", "5",
+                "-sc_threshold", "0", "-bf", "0", "-c:a", "aac", source]);
+            var service = new HybridMediaService(ffmpeg);
+            var dest = Path.Combine(dir, "joined.mp4");
+            var cuts = Enumerable.Range(0, 20).Select(i => new TimeInterval(i * .4, i * .4 + .2)).ToArray();
+            var result = await service.ExportCandidateAsync(service.Inspect(source, OutputKind.Video), cuts, dest,
+                new ClipSettings { VideoCutMode = VideoCutMode.Copy, AudioOutputCodec = AudioOutputCodec.Aac }, default);
+            Assert.Equal(20, result.ActualKeepIntervals.Count);
+            Assert.True(result.VideoPayloadUnchanged);
+            Assert.Equal(100, Assert.Single(result.StreamVerifications, s => s.StreamType == "video").PacketCount);
+            var validation = await service.ValidateFullDecodeAsync(dest, default);
+            Assert.True(validation.Passed, validation.Message);
+        }
+        finally { CleanupTempDir(dir); }
+    }
+
     [FfmpegFact]
     public async Task DelayedAudio_SelectsMatchingSourceSoundAndPicture()
     {
@@ -985,6 +1010,60 @@ public sealed class M2MediaAndEndToEndPipelineTests
             var invalid = await engine.ValidateFullDecodeAsync(damaged, default);
             Assert.False(invalid.Passed);
             Assert.Contains("h264", invalid.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { CleanupTempDir(dir); }
+    }
+
+    [FfmpegFact]
+    public async Task ManyCutsMatchIndependentTrimsWithDelayedStereoAacAndFades()
+    {
+        var ffmpeg = TryFindLocalFfmpeg()!;
+        var dir = CreateTempDir();
+        try
+        {
+            const int rate = 48000;
+            var source = Path.Combine(dir, "offset.mkv");
+            await RunFfmpegTestAsync(ffmpeg, ["-f", "lavfi", "-i", "color=size=48x48:duration=12",
+                "-itsoffset", "0.75", "-f", "lavfi", "-i",
+                @"aevalsrc=0.2*sin(2711*t)*lt(t\,5)|0.2*cos(3329*t)*gte(t\,5):s=48000:d=11",
+                "-c:v", "libx264", "-c:a", "aac", source]);
+            var engine = new FfmpegCliMediaEngine(ffmpeg);
+            var media = engine.Inspect(source, OutputKind.AudioOnly);
+            var settings = new ClipSettings { AudioOutputCodec = AudioOutputCodec.PcmFloat32Wav };
+            var stereo = Enumerable.Range(0, 550).Select(i => i < 250 ? new StereoEnergy(.02f, 0) : new StereoEnergy(0, .02f)).ToArray();
+            media = media with { CutPolicy = new ExportCutPolicy(settings, Enumerable.Repeat(.1f, 550).ToArray(), .02, stereo: stereo) };
+
+            const int count = 34;
+            var cuts = new List<TimeInterval>();
+            var ends = new List<int> { 0 };
+            var sample = 397;
+            for (var i = 0; i < count; i++)
+            {
+                var length = 12000 + i;
+                cuts.Add(new(sample / (double)rate, (sample + length) / (double)rate));
+                ends.Add(ends[^1] + length);
+                sample += length + (i % 3 == 0 ? 0 : 2743);
+            }
+
+            async Task<float[]> Render(IReadOnlyList<TimeInterval> intervals)
+            {
+                var path = Path.Combine(dir, "joined.wav");
+                await engine.ExportCandidateAsync(media, intervals, path, settings, default);
+                return WavAudioIo.ReadMonoOrInterleaved(path).Samples;
+            }
+            var actual = await Render(cuts);
+            Assert.Equal(ends[^1] * 2, actual.Length);
+            // Keep one neighbour on each edge so the reference uses the same adaptive fades.
+            for (var i = 0; i < count; i += 8)
+            {
+                var stop = Math.Min(i + 8, count);
+                var first = Math.Max(i - 1, 0);
+                var last = Math.Min(stop + 1, count);
+                var reference = await Render(cuts.GetRange(first, last - first));
+                var length = (ends[stop] - ends[i]) * 2;
+                Assert.True(actual.AsSpan(ends[i] * 2, length).SequenceEqual(
+                    reference.AsSpan((ends[i] - ends[first]) * 2, length)));
+            }
         }
         finally { CleanupTempDir(dir); }
     }

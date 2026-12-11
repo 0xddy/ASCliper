@@ -312,9 +312,9 @@ public sealed class M1SceneEngineAndFixtureTests
 
         var menu = ProgramMenuGenerator.BuildFromMappings(analysis, selection, plan.Mappings);
         Assert.Equal(2, menu.Count);
-        Assert.Equal("棉签掏耳 / 采耳", menu[0].DisplayLabel);
+        Assert.Equal("掏耳", menu[0].DisplayLabel);
         Assert.Equal("心跳", menu[1].DisplayLabel);
-        Assert.Contains("棉签掏耳", ProgramMenuGenerator.FormatAsText(menu));
+        Assert.Contains("掏耳", ProgramMenuGenerator.FormatAsText(menu));
         Assert.Contains("EarCleaning", ProgramMenuGenerator.FormatAsCsv(menu));
     }
 

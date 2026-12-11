@@ -542,7 +542,7 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Content="补跑 4 类" Classes="mb-primary sm" Height="30" IsVisible="{Binding CanSupplementScenes}"
                         IsEnabled="{Binding CanStartSupplement}" Command="{Binding SupplementScenesCommand}"
-                        ToolTip.Tip="复用旧时间轴，只补充口腔吸吮、吞咽、成人道具振动和摩擦，支持断点续跑。" />
+                        ToolTip.Tip="复用旧时间轴，只补充口腔吸吮、吞咽声、道具振动、湿润摩擦与挤压，支持断点续跑。" />
                 <Button Classes="mb-secondary" Height="30" Padding="11,0"
                         Command="{Binding ToggleAnalyzeDrawerCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="7">
@@ -714,7 +714,7 @@
                   <Button Classes="mb-secondary sm" Command="{Binding SelectWhisperHeartbeatPresetCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <controls:AppIcon Width="12" Height="12" Data="{StaticResource IconRecipeWhisper}" />
-                      <TextBlock Text="低语 + 心跳" VerticalAlignment="Center" />
+                      <TextBlock Text="耳语 + 心跳" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
                   <Button Classes="mb-secondary sm" Command="{Binding SelectChatOnlyPresetCommand}">
@@ -745,7 +745,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:SceneCategorySelectionItem">
-                        <controls:SceneCategoryPill CategoryName="{Binding ShortDisplayName}"
+                        <controls:SceneCategoryPill CategoryName="{Binding DisplayName}"
                                                     StatsText="{Binding CompactStatsText}"
                                                     DotBrush="{Binding CategoryAccentBrush}"
                                                     IsChecked="{Binding IsSelected}" />
@@ -770,7 +770,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:SceneCategorySelectionItem">
-                        <controls:SceneCategoryPill CategoryName="{Binding ShortDisplayName}"
+                        <controls:SceneCategoryPill CategoryName="{Binding DisplayName}"
                                                     StatsText="{Binding CompactStatsText}"
                                                     DotBrush="{Binding CategoryAccentBrush}"
                                                     IsChecked="{Binding IsSelected}" />
@@ -867,7 +867,7 @@
 
                         <!-- 场景分类 -->
                         <controls:StatusBadge Grid.Column="2"
-                                              Text="{Binding ShortCategoryName}"
+                                              Text="{Binding CategoryName}"
                                               DotBrush="{Binding CategoryAccentBrush}"
                                               HorizontalAlignment="Left" />
 

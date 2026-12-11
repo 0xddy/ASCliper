@@ -49,7 +49,6 @@ public sealed partial class SceneCategorySelectionItem : ObservableObject
     public SceneCategory Category { get; }
     public SceneGroup Group { get; }
     public string DisplayName { get; }
-    public string ShortDisplayName => DisplayName.Split(" / ")[0];
     public int SegmentCount { get; }
     public double TotalDurationSeconds { get; }
     public IBrush CategoryAccentBrush { get; }
@@ -58,7 +57,7 @@ public sealed partial class SceneCategorySelectionItem : ObservableObject
     {
         SceneGroup.Asmr => "ASMR 触发音",
         SceneGroup.NonAsmr => "非 ASMR 片段",
-        _ => "待确认"
+        _ => "待复听"
     };
 
     public string StatsText => $"{SegmentCount} 段 · {FormatDuration(TotalDurationSeconds)}";
@@ -93,7 +92,6 @@ public sealed partial class SceneSegmentSelectionItem : ObservableObject
 
     public SceneSegment Segment { get; }
     public string CategoryName => SceneCatalog.Get(Segment.Category).DisplayName;
-    public string ShortCategoryName => CategoryName.Split(" / ")[0];
     public IBrush CategoryAccentBrush { get; }
     public IBrush CategorySoftBrush { get; }
     public string TimeRangeText => $"{SceneCategorySelectionItem.FormatDuration(Segment.Start)}–{SceneCategorySelectionItem.FormatDuration(Segment.End)}";
@@ -439,19 +437,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ModelDownloadMirror> AvailableDownloadMirrors { get; } = Enum.GetValues<ModelDownloadMirror>();
     public IReadOnlyList<string> AvailableLanguages { get; } = ["auto", "zh", "ja", "ko", "en"];
 
-    public IReadOnlyList<string> PreviewSceneCapabilities { get; } =
-    [
-        "棉签掏耳", "舔耳", "娇喘 / 喘息", "低语耳语", "心跳", "唇音", "刷麦", "揉纸沙沙", "聊天杂谈"
-    ];
+    public IReadOnlyList<string> PreviewSceneCapabilities { get; } = new[]
+    {
+        SceneCategory.EarCleaning, SceneCategory.EarLicking, SceneCategory.BreathMoan, SceneCategory.Whispering,
+        SceneCategory.Heartbeat, SceneCategory.MouthClicks, SceneCategory.Brushing, SceneCategory.Crinkling, SceneCategory.Chatting
+    }.Select(c => SceneCatalog.Get(c).DisplayName).ToArray();
 
     public IReadOnlyList<SceneCapabilityChip> AsmrCapabilities { get; } = SceneCatalog.All
         .Where(d => d.Group == SceneGroup.Asmr)
-        .Select(d => new SceneCapabilityChip(d.DisplayName.Split(" / ")[0], new SolidColorBrush(SceneTimelineBar.GetCategoryColor(d.Category)), d.ShortDescription))
+        .Select(d => new SceneCapabilityChip(d.DisplayName, new SolidColorBrush(SceneTimelineBar.GetCategoryColor(d.Category)), d.ShortDescription))
         .ToList();
 
     public IReadOnlyList<SceneCapabilityChip> NonAsmrCapabilities { get; } = SceneCatalog.All
         .Where(d => d.Group != SceneGroup.Asmr)
-        .Select(d => new SceneCapabilityChip(d.DisplayName.Split(" / ")[0], new SolidColorBrush(SceneTimelineBar.GetCategoryColor(d.Category)), d.ShortDescription))
+        .Select(d => new SceneCapabilityChip(d.DisplayName, new SolidColorBrush(SceneTimelineBar.GetCategoryColor(d.Category)), d.ShortDescription))
         .ToList();
 
     public string TotalSceneCountBadge => $"{SceneCatalog.All.Count} 类场景";

@@ -80,13 +80,13 @@ public sealed class OnnxAstClassifier : IAcousticClassifier
     {
         var results = new AcousticWindowRecord[windows.Count];
         var span = pcm16k.Span;
+        AstFeatureExtractor.WindowReader? reader = null;
 
         for (var offset = 0; offset < windows.Count; offset += BatchSize)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var batchEnd = Math.Min(offset + BatchSize, windows.Count);
-            var liveIndices = new List<int>(BatchSize);
-            var liveFeatures = new List<float[]>(BatchSize);
+            var live = new List<(int Index, int Start, int Length)>(BatchSize);
 
             for (var i = offset; i < batchEnd; i++)
             {
@@ -101,19 +101,19 @@ public sealed class OnnxAstClassifier : IAcousticClassifier
                     continue;
                 }
 
-                liveIndices.Add(i);
-                liveFeatures.Add(_featureExtractor.Extract(slice));
+                live.Add((i, s0, slice.Length));
             }
 
-            if (liveIndices.Count > 0)
+            if (live.Count > 0)
             {
                 var (session, labels) = EnsureLoaded();
-                var batchCount = liveFeatures.Count;
+                reader ??= new(_featureExtractor, pcm16k);
+                var batchCount = live.Count;
                 const int frameElements = AstFeatureExtractor.MaxLengthFrames * AstFeatureExtractor.NumMelBins;
                 var flat = new float[batchCount * frameElements];
                 for (var b = 0; b < batchCount; b++)
                 {
-                    liveFeatures[b].CopyTo(flat.AsSpan(b * frameElements, frameElements));
+                    reader.Read(live[b].Start, live[b].Length).CopyTo(flat.AsSpan(b * frameElements, frameElements));
                 }
 
                 var inputTensor = new DenseTensor<float>(flat, [batchCount, AstFeatureExtractor.MaxLengthFrames, AstFeatureExtractor.NumMelBins]);
@@ -133,7 +133,7 @@ public sealed class OnnxAstClassifier : IAcousticClassifier
                         }
                     }
 
-                    var winIndex = liveIndices[b];
+                    var winIndex = live[b].Index;
                     results[winIndex] = SummarizeScores(windows[winIndex], scores);
                 }
             }

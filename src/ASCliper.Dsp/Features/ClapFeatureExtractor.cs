@@ -55,9 +55,26 @@ public sealed class ClapFeatureExtractor
     /// </summary>
     public float[] ExtractFrom48k(ReadOnlySpan<float> pcm48k)
     {
-        var padded = RepeatPadOrTruncate(pcm48k, MaxSamples);
-        var centerPad = FftSize / 2;
         var output = new float[TimeFrames * NumMelBins];
+        ExtractFrom48k(pcm48k, output);
+        return output;
+    }
+
+    public void ExtractFrom48k(ReadOnlySpan<float> pcm48k, Span<float> output)
+    {
+        if (output.Length != TimeFrames * NumMelBins) throw new ArgumentException("CLAP 特征张量大小不符。", nameof(output));
+        const float silentMel = -100f; // 10 * log10(1e-10)
+        if (pcm48k.IsEmpty)
+        {
+            output.Fill(silentMel);
+            return;
+        }
+
+        var length = Math.Min(pcm48k.Length, MaxSamples);
+        var used = MaxSamples / length * length;
+        ReadOnlySpan<float> padded = length == MaxSamples ? pcm48k[..length] : RepeatPad(pcm48k);
+        var periodFrames = length < used && length % HopLength == 0 ? length / HopLength : 0;
+        const int centerPad = FftSize / 2;
         var numBins = FftSize / 2 + 1;
 
         var frameBuf = new double[FftSize];
@@ -67,6 +84,17 @@ public sealed class ClapFeatureExtractor
         for (var t = 0; t < TimeFrames; t++)
         {
             var center = t * HopLength;
+            // 只有整个 FFT 窗口都处于零填充或同相位的重复区间时才能复用。边缘仍按原规则反射。
+            if (center - centerPad >= used && center + centerPad <= MaxSamples)
+            {
+                output.Slice(t * NumMelBins, NumMelBins).Fill(silentMel);
+                continue;
+            }
+            if (periodFrames > 0 && center - centerPad >= length && center + centerPad <= used)
+            {
+                output.Slice((t - periodFrames) * NumMelBins, NumMelBins).CopyTo(output[(t * NumMelBins)..]);
+                continue;
+            }
             for (var i = 0; i < FftSize; i++)
             {
                 var idx = center - centerPad + i;
@@ -98,21 +126,12 @@ public sealed class ClapFeatureExtractor
                 output[rowOffset + m] = (float)(10.0 * Math.Log10(Math.Max(1e-10, melEnergy)));
             }
         }
-
-        return output;
     }
 
-    private static float[] RepeatPadOrTruncate(ReadOnlySpan<float> source, int targetLength)
+    private static float[] RepeatPad(ReadOnlySpan<float> source)
     {
-        var result = new float[targetLength];
-        if (source.IsEmpty) return result;
-        if (source.Length >= targetLength)
-        {
-            source[..targetLength].CopyTo(result);
-            return result;
-        }
-
-        for (var cursor = 0; cursor <= targetLength - source.Length; cursor += source.Length)
+        var result = new float[MaxSamples];
+        for (var cursor = 0; cursor <= MaxSamples - source.Length; cursor += source.Length)
         {
             source.CopyTo(result.AsSpan(cursor));
         }

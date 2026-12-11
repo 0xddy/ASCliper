@@ -410,6 +410,7 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
         var sb = new StringBuilder();
         var joinFade = settings.JoinFadeEnabled ? PauseCompressor.EffectiveJoinFadeSeconds(settings) : 0.0;
         var fadeIn = 0.0;
+        var groupOrigins = AppendAudioTrimGroups(sb, keepIntervals, inspection.SampleRate);
 
         for (var i = 0; i < keepIntervals.Count; i++)
         {
@@ -417,10 +418,11 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
             var segDur = iv.Duration;
 
             // 音频裁剪与时间基归零
-            var firstSample = (long)Math.Round(iv.Start * inspection.SampleRate);
-            var endSample = (long)Math.Round(iv.End * inspection.SampleRate);
-            sb.Append(CultureInfo.InvariantCulture,
-                $"[0:a:0]atrim=start_sample={firstSample}:end_sample={endSample},asettb=1/sr,asetpts=N");
+            var origin = groupOrigins?[i] ?? 0;
+            var firstSample = (long)Math.Round(iv.Start * inspection.SampleRate) - origin;
+            var endSample = (long)Math.Round(iv.End * inspection.SampleRate) - origin;
+            sb.Append(groupOrigins is null ? "[0:a:0]" : $"[slice{i}]");
+            sb.Append(CultureInfo.InvariantCulture, $"atrim=start_sample={firstSample}:end_sample={endSample},asettb=1/sr,asetpts=N");
 
             // 对最终切口两侧分别施加平滑包络，不叠加、挪动或引入被剪掉的声音。
             if (joinFade > 0 && keepIntervals.Count > 1)
@@ -472,6 +474,46 @@ public sealed partial class FfmpegCliMediaEngine : IMediaInspector, IAudioAnalys
 
         sb.Append("[aout]");
         return sb.ToString();
+    }
+
+    // Trim a group's envelope before feeding its children. Leaf trims count samples from the group start.
+    private static long[]? AppendAudioTrimGroups(StringBuilder graph, IReadOnlyList<TimeInterval> intervals, int rate)
+    {
+        const int maxLeafSize = 16;
+        if (intervals.Count <= maxLeafSize) return null;
+        for (int i = 0; i < intervals.Count; i++)
+        {
+            var interval = intervals[i];
+            if (!interval.IsValid || interval.Start < 0 || (i > 0 && interval.Start < intervals[i - 1].End)
+                || Math.Round(interval.Start * rate) == Math.Round(interval.End * rate))
+                return null;
+        }
+        var origins = new long[intervals.Count];
+        void Split(int first, int stop, string input, long parentOrigin)
+        {
+            var start = (long)Math.Round(intervals[first].Start * rate);
+            var end = (long)Math.Round(intervals[stop - 1].End * rate);
+            graph.Append(input);
+            graph.Append(CultureInfo.InvariantCulture, $"atrim=start_sample={start - parentOrigin}:end_sample={end - parentOrigin},");
+            var count = stop - first;
+            if (count <= maxLeafSize)
+            {
+                graph.Append($"asplit={count}");
+                for (int i = first; i < stop; i++)
+                {
+                    graph.Append($"[slice{i}]");
+                    origins[i] = start;
+                }
+                graph.Append(';');
+                return;
+            }
+            var mid = first + count / 2;
+            graph.Append($"asplit=2[left{mid}][right{mid}];");
+            Split(first, mid, $"[left{mid}]", start);
+            Split(mid, stop, $"[right{mid}]", start);
+        }
+        Split(0, intervals.Count, "[0:a:0]", 0);
+        return origins;
     }
 
     // Map source frames directly onto the joined audio clock. Rounding at a cut can

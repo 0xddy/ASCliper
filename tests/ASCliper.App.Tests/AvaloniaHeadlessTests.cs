@@ -1177,8 +1177,8 @@ public sealed class AvaloniaHeadlessTests
                 // 3. 筛选仅显示已选片段（排除聊天杂谈 s1）+ 关键词搜索
                 vm.ShowOnlySelectedSegments = true;
                 Assert.Equal(2, vm.FilteredTimelineSegments.Count);
-                vm.SegmentSearchText = "娇喘";
-                Assert.Single(vm.FilteredTimelineSegments);
+                vm.SegmentSearchText = "轻声呻吟";
+                Assert.Equal("喘息与轻声呻吟", Assert.Single(vm.FilteredTimelineSegments).CategoryName);
                 vm.SegmentSearchText = string.Empty;
 
                 // 3b. 右键快捷开关片段保留/排除 + 主题切换持久化
