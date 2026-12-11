@@ -72,7 +72,7 @@ dotnet run --project src/ASCliper.App
 
 工作流构建一个 Windows x64 Native AOT 程序 ZIP，包含桌面应用、Worker、CLI、FFmpeg、CPU 和 GPU 推理运行库。模型可在应用的「模型」页面下载或导入。每个 Release 的标签采用 `full-运行编号.尝试编号`，ZIP 的 SHA-256 随发布说明提供。
 
-首次从旧版升级时，关闭旧程序，将 ZIP 解压到原程序目录。之后进入「设置 → 软件更新」可检查并一键安装新版。启动时会检查更新，可勾选「启动时空闲则自动升级并重启」。更新包通过 SHA-256 校验后替换程序文件，保留个人设置、分析缓存和模型。私有仓库需要有此仓库 Contents 读取权限的 GitHub 令牌。在设置中保存后由 Windows 按用户加密，也可通过环境变量 `ASCLIPER_GITHUB_TOKEN` 提供。
+首次从旧版升级时，关闭旧程序，将 ZIP 解压到原程序目录。之后进入「设置 → 软件更新」可检查并一键安装新版。启动时会检查更新，可勾选「启动时空闲则自动升级并重启」。更新包通过 SHA-256 校验后替换程序文件，保留个人设置、分析缓存和模型。程序可直接从公开的 GitHub Release 检查和下载更新。
 
 本地生成程序 ZIP 需安装 .NET 10 SDK、Visual Studio C++ 桌面开发工具链、Windows SDK 和 PowerShell 7.2+。运行 `pwsh -File ./scripts/New-FullRelease.ps1`，输出位于 `dist/releases/`。
 

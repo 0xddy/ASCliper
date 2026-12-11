@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace ASCliper.App.Services;
@@ -13,40 +12,18 @@ internal sealed class ReleaseUpdateClient
     private const string Api = "https://api.github.com/repos/0xddy/ASCliper/releases";
     private const string AssetName = "ASCliper-full-win-x64-native.zip";
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(30) };
-    private static string CredentialFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "ASCliper", "release-token.dat");
-
-    public static void SaveToken(string token)
-    {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        Directory.CreateDirectory(Path.GetDirectoryName(CredentialFile)!);
-        var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Trim()), null, DataProtectionScope.CurrentUser);
-        var temp = CredentialFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllBytes(temp, encrypted);
-        File.Move(temp, CredentialFile, true);
-    }
-
-    public static void ForgetToken() { if (File.Exists(CredentialFile)) File.Delete(CredentialFile); }
-
-    private static string? Token()
-    {
-        if (OperatingSystem.IsWindows() && File.Exists(CredentialFile))
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(CredentialFile), null, DataProtectionScope.CurrentUser));
-        return Environment.GetEnvironmentVariable("ASCLIPER_GITHUB_TOKEN");
-    }
-
     private static async Task<HttpResponseMessage> GetAsync(string url, string accept, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.UserAgent.ParseAdd("ASCliper-Updater/1");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        if (Token() is { Length: > 0 } token) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
         var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (response.IsSuccessStatusCode) return response;
         var status = response.StatusCode;
         response.Dispose();
         if (status is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new IOException($"GitHub 返回 {(int)status}，请检查令牌是否有此仓库的 Contents 读取权限。");
+            throw new IOException($"GitHub 暂时无法提供更新（HTTP {(int)status}），请稍后重试。");
         throw new IOException($"GitHub 返回 HTTP {(int)status}。");
     }
 

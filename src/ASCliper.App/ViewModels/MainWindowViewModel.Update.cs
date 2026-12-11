@@ -11,10 +11,14 @@ public sealed partial class MainWindowViewModel
 {
     private ProgramRelease? _availableRelease;
     private readonly CancellationTokenSource _updateLifetime = new();
-    [ObservableProperty] private string _updateStatus = "可检查 GitHub Release 的最新版本";
+    [ObservableProperty] private string _updateStatus = "尚未检查更新";
     [ObservableProperty] private bool _hasProgramUpdate;
     [ObservableProperty] private bool _updateInProgress;
-    [ObservableProperty] private string _releaseToken = "";
+    [ObservableProperty] private bool _downloadingUpdate;
+    [ObservableProperty] private int _updateDownloadPercent;
+    public string VersionBadge => CurrentRelease == "full-0.0" ? "本地构建" : CurrentRelease;
+    public string CheckUpdateLabel => UpdateInProgress ? "检查中…" : "检查更新";
+    partial void OnUpdateInProgressChanged(bool value) => OnPropertyChanged(nameof(CheckUpdateLabel));
     private static string AutoUpdateFlag => Path.Combine(AppContext.BaseDirectory, "data", "config", "auto-update");
     [ObservableProperty] private bool _autoInstallUpdates = File.Exists(AutoUpdateFlag);
     partial void OnAutoInstallUpdatesChanged(bool value)
@@ -66,27 +70,11 @@ public sealed partial class MainWindowViewModel
             var release = await ReleaseUpdateClient.LatestAsync(timeout.Token);
             HasProgramUpdate = release.Version > ReleaseUpdateClient.ParseTag(CurrentRelease);
             _availableRelease = HasProgramUpdate ? release : null;
-            UpdateStatus = HasProgramUpdate ? $"可升级至 {release.Tag} · {release.Size / 1048576:N0} MiB" : $"已是最新版本 {CurrentRelease}";
+            UpdateStatus = HasProgramUpdate ? $"可升级至 {release.Tag} · {release.Size / 1048576:N0} MiB" : $"已是最新版本 · {DateTime.Now:HH:mm} 已检查";
         }
         catch (OperationCanceledException) { UpdateStatus = "检查已取消或超时，可重新检查"; }
         catch (Exception ex) { UpdateStatus = ex.Message; }
         finally { UpdateInProgress = false; }
-    }
-
-    [RelayCommand]
-    private async Task SaveReleaseTokenAsync()
-    {
-        if (UpdateInProgress || string.IsNullOrWhiteSpace(ReleaseToken)) return;
-        try { ReleaseUpdateClient.SaveToken(ReleaseToken); ReleaseToken = ""; await CheckProgramUpdateAsync(); }
-        catch (Exception ex) { UpdateStatus = $"保存读取令牌失败：{ex.Message}"; }
-    }
-
-    [RelayCommand]
-    private void ForgetReleaseToken()
-    {
-        if (UpdateInProgress) return;
-        try { ReleaseUpdateClient.ForgetToken(); ReleaseToken = ""; HasProgramUpdate = false; _availableRelease = null; UpdateStatus = "已清除本机保存的读取令牌"; }
-        catch (Exception ex) { UpdateStatus = ex.Message; }
     }
 
     private bool CanRestartForUpdate() => !IsBusy && !IsDownloadingModels && !IsDownloadingFfmpeg;
@@ -107,7 +95,10 @@ public sealed partial class MainWindowViewModel
         {
             stage = PortableUpdate.CreateStage(AppContext.BaseDirectory);
             var zip = Path.Combine(stage, "download.zip");
-            var progress = new Progress<int>(p => UpdateStatus = $"正在下载 {release.Tag} · {p}%");
+            DownloadingUpdate = true;
+            UpdateDownloadPercent = 0;
+            UpdateStatus = $"正在下载 {release.Tag}";
+            var progress = new Progress<int>(p => UpdateDownloadPercent = p);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_updateLifetime.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(30));
             await ReleaseUpdateClient.DownloadAsync(release, zip, progress, timeout.Token);
@@ -124,6 +115,7 @@ public sealed partial class MainWindowViewModel
         catch (Exception ex) { UpdateStatus = $"更新未完成：{ex.Message}"; }
         finally
         {
+            DownloadingUpdate = false;
             if (stage is not null) await Task.Run(() => PortableUpdate.TryClean(stage));
             UpdateInProgress = false;
         }

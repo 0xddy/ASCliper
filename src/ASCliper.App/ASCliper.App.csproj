@@ -18,7 +18,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ASCliper.App.Tests" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <ProjectReference Include="..\ASCliper.Core\ASCliper.Core.csproj" />
     <ProjectReference Include="..\ASCliper.Inference\ASCliper.Inference.csproj" />
     <PackageReference Include="Avalonia" />

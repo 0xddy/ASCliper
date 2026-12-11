@@ -48,26 +48,35 @@
       <Border Padding="24,20,24,44">
         <StackPanel MaxWidth="740" HorizontalAlignment="Stretch" Spacing="20">
 
-          <controls:SurfaceCard Title="软件更新" Subtitle="{Binding CurrentRelease}" ContentPadding="16,12">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap" />
-              <CheckBox Content="启动时空闲则自动升级并重启" IsChecked="{Binding AutoInstallUpdates}" />
-              <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding !UpdateInProgress}">
-                <Button Content="检查更新" Command="{Binding CheckProgramUpdateCommand}" Classes="mb-secondary sm" />
-                <Button Content="更新并重启" IsVisible="{Binding HasProgramUpdate}" Command="{Binding InstallProgramUpdateCommand}" Classes="mb-primary" />
-              </StackPanel>
-              <Expander Header="私有仓库访问" IsEnabled="{Binding !UpdateInProgress}">
-                <StackPanel Spacing="6">
-                  <TextBlock Text="使用对 0xddy/ASCliper 有 Contents 读取权限的 GitHub 令牌。凭据按 Windows 用户加密保存。" TextWrapping="Wrap" />
-                  <TextBox Text="{Binding ReleaseToken}" PasswordChar="●" Watermark="GitHub 读取令牌" />
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="保存并检查" Command="{Binding SaveReleaseTokenCommand}" Classes="mb-secondary sm" />
-                    <Button Content="清除令牌" Command="{Binding ForgetReleaseTokenCommand}" Classes="mb-secondary sm" />
+          <StackPanel Spacing="8">
+            <TextBlock Text="软件更新" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource text-tertiary}" Margin="4,0,0,0" />
+            <controls:SurfaceCard CardCornerRadius="14" ContentPadding="0">
+              <StackPanel>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="16,14">
+                  <Border Width="36" Height="36" Background="{StaticResource accent-tint}" CornerRadius="10" VerticalAlignment="Center">
+                    <controls:AppIcon Data="{StaticResource IconDownload}" Foreground="{StaticResource accent-ink}" Width="19" Height="19" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="ASCliper" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource text-primary}" />
+                      <controls:StatusBadge Text="{Binding VersionBadge}" Tone="Neutral" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap" Foreground="{StaticResource text-tertiary}" FontSize="12" />
+                    <ProgressBar IsVisible="{Binding DownloadingUpdate}" Value="{Binding UpdateDownloadPercent}" Maximum="100" Height="4" Margin="0,2,6,0" />
                   </StackPanel>
-                </StackPanel>
-              </Expander>
-            </StackPanel>
-          </controls:SurfaceCard>
+                  <Panel Grid.Column="2" VerticalAlignment="Center" IsEnabled="{Binding !UpdateInProgress}">
+                    <Button Classes="mb-secondary sm" Height="32" IsVisible="{Binding !HasProgramUpdate}" Command="{Binding CheckProgramUpdateCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><controls:AppIcon Data="{StaticResource IconRefresh}" Width="13" Height="13" /><TextBlock Text="{Binding CheckUpdateLabel}" /></StackPanel>
+                    </Button>
+                    <Button Classes="mb-primary sm" Height="32" Content="更新并重启" IsVisible="{Binding HasProgramUpdate}" Command="{Binding InstallProgramUpdateCommand}" />
+                  </Panel>
+                </Grid>
+                <controls:SettingRow Title="自动安装更新" Description="启动时若有新版，工作台空闲时自动安装并重启">
+                  <ToggleSwitch IsChecked="{Binding AutoInstallUpdates}" />
+                </controls:SettingRow>
+              </StackPanel>
+            </controls:SurfaceCard>
+          </StackPanel>
 
           <!-- 组 1：识别与语气预判 -->
           <StackPanel Spacing="8">
