@@ -1,4 +1,7 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using ASCliper.App.Services;
 using Xunit;
 
@@ -66,6 +69,40 @@ public sealed class PortableUpdateTests : IDisposable
         Assert.Equal(old, File.ReadAllText(first));
         Assert.False(File.Exists(Path.Combine(stage, "journal")));
         Assert.All(names.Skip(1), p => Assert.False(File.Exists(Path.Combine(_root, p))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InterruptedReleaseDownloadResumesAndVerifiesTheFinalZip(bool honorsRange)
+    {
+        byte[] bytes = [11, 22, 33, 44, 55, 66];
+        var release = new ProgramRelease("full-1.1", new Version(1, 1), 123, bytes.Length, Convert.ToHexString(SHA256.HashData(bytes)));
+        var handler = new InterruptedDownload(bytes, honorsRange);
+        using var client = new HttpClient(handler);
+        var zip = Path.Combine(_root, "download.zip");
+        await ReleaseUpdateClient.DownloadAsync(release, zip, new Progress<int>(), CancellationToken.None, client);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(zip));
+        Assert.Equal(new long?[] { null, 3 }, handler.Offsets);
+    }
+
+    private sealed class InterruptedDownload(byte[] bytes, bool honorsRange) : HttpMessageHandler
+    {
+        public List<long?> Offsets { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Offsets.Add(request.Headers.Range?.Ranges.Single().From);
+            var partial = Offsets.Count > 1 && honorsRange;
+            var content = Offsets.Count == 1 ? bytes[..3] : partial ? bytes[3..] : bytes;
+            var response = new HttpResponseMessage(partial ? HttpStatusCode.PartialContent : HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(content)
+            };
+            if (partial)
+                response.Content.Headers.ContentRange = new ContentRangeHeaderValue(3, bytes.Length - 1, bytes.Length);
+            return Task.FromResult(response);
+        }
     }
 
     public void Dispose() => Directory.Delete(_root, true);
