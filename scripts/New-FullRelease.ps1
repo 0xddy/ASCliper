@@ -7,7 +7,9 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = "",
-    [string]$FfmpegArchive = ""
+    [string]$FfmpegArchive = "",
+    [ValidatePattern('^full-[0-9]+\.[0-9]+$')]
+    [string]$ReleaseTag = "full-0.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,6 +47,7 @@ try {
 & "$PSScriptRoot\Publish-Portable.ps1" -Edition Full -Configuration Release -NativeAot -OutputDir $package -FfmpegPath $ffmpeg
 Copy-Item -LiteralPath "$ffRoot\LICENSE","$ffRoot\README.txt" -Destination "$package\runtimes\ffmpeg"
 Copy-Item -LiteralPath "$root\README.md" -Destination $package
+Set-Content -LiteralPath "$package/release-version.txt" -Value $ReleaseTag -Encoding ascii
 & "$package\ASCliper.Cli.exe" scenes | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Packaged CLI failed its startup check." }
 & "$package\runtimes\ffmpeg\ffmpeg.exe" -hide_banner -version | Out-Null
@@ -58,7 +61,7 @@ try {
     # The portable layout includes empty models, output and data directories.
     $files = $archive.Entries | Where-Object Name | ForEach-Object { $_.FullName.Replace('\','/') }
     $required = @(
-        "ASCliper.App.exe", "ASCliper.Worker.exe", "ASCliper.Cli.exe", "PORTABLE.txt", "MANIFEST.sha256",
+        "ASCliper.App.exe", "ASCliper.Worker.exe", "ASCliper.Cli.exe", "release-version.txt", "PORTABLE.txt", "MANIFEST.sha256",
         "libSkiaSharp.dll", "libHarfBuzzSharp.dll", "runtimes/ffmpeg/ffmpeg.exe", "runtimes/ffmpeg/LICENSE",
         "runtimes/ffmpeg/avcodec-61.dll", "runtimes/ffmpeg/avformat-61.dll", "runtimes/ffmpeg/avutil-59.dll",
         "runtimes/onnx-cuda/onnxruntime.dll", "runtimes/onnx-cuda/onnxruntime_providers_cuda.dll",

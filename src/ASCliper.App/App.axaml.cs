@@ -27,6 +27,7 @@ public sealed partial class App : Application
 
             window = new MainWindow { DataContext = vm };
             desktop.MainWindow = window;
+            window.Opened += async (_, _) => await vm.StartupUpdateAsync();
             desktop.Exit += (_, _) => vm.Dispose();
         }
 

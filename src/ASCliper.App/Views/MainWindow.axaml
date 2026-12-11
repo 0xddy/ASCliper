@@ -98,7 +98,7 @@
                          Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Settings}">
               <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <controls:AppIcon Width="13.5" Height="13.5" Data="{StaticResource IconNavSettings}" />
-                <TextBlock Text="设置" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding SettingsNavText}" VerticalAlignment="Center" />
               </StackPanel>
             </RadioButton>
 

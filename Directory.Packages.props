@@ -4,6 +4,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <!-- Avalonia UI 11+ & MVVM -->
     <PackageVersion Include="Avalonia" Version="11.3.23" />
     <PackageVersion Include="Avalonia.Desktop" Version="11.3.23" />

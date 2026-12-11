@@ -70,27 +70,11 @@ dotnet run --project src/ASCliper.App
 
 打开 [Full Windows Release](https://github.com/0xddy/ASCliper/actions/workflows/full-release.yml)，选择 **Run workflow**，保留默认分支 `main` 并运行。每次运行使用所选分支触发时的提交，普通推送不会发布。重新运行旧任务仍会使用旧提交，编译最新代码请从工作流页面发起新运行。
 
-工作流在 Windows x64 上安装 .NET 10，校验 FFmpeg 7.1.1 Shared，运行测试并以 Native AOT 编译 App、Worker 和 CLI。随后在独立的打包任务中核对程序和模型，按每卷最多 1,900 MiB 生成 7z 分卷，执行完整解压测试，最后发布到 [Releases](https://github.com/0xddy/ASCliper/releases/latest)。标签为 `full-运行编号.尝试编号`，发布说明列出提交号和每卷 SHA-256。使用 GitHub 自动签发的 `GITHUB_TOKEN`，无需配置个人令牌。
+工作流构建一个 Windows x64 Native AOT 程序 ZIP，包含桌面应用、Worker、CLI、FFmpeg、CPU 和 GPU 推理运行库。模型可在应用的「模型」页面下载或导入。每个 Release 的标签采用 `full-运行编号.尝试编号`，ZIP 的 SHA-256 随发布说明提供。
 
-下载同一版本的全部 `ASCliper-Full.7z.001`、`.002` 等分卷并放在同一目录，用 7-Zip 打开 `.001` 解压。运行 `ASCliper/ASCliper.App.exe`。离线包内置 Whisper large-v3、Silero VAD、AST AudioSet 和 CLAP 的默认分析权重，含 FFmpeg 和 CUDA 12、DirectML、Vulkan、CPU 后端。使用 CUDA 需另备兼容的 NVIDIA 驱动、CUDA 12 和 cuDNN 9。可选的 Whisper Turbo、Qwen 语音识别和对齐模型可在应用内下载。
+首次从旧版升级时，关闭旧程序，将 ZIP 解压到原程序目录。之后进入「设置 → 软件更新」可检查并一键安装新版。启动时会检查更新，可勾选「启动时空闲则自动升级并重启」。更新包通过 SHA-256 校验后替换程序文件，保留个人设置、分析缓存和模型。私有仓库需要有此仓库 Contents 读取权限的 GitHub 令牌。在设置中保存后由 Windows 按用户加密，也可通过环境变量 `ASCLIPER_GITHUB_TOKEN` 提供。
 
-模型来源、固定版本、大小和校验值见 [模型清单](scripts/offline-models.json)，许可信息见 [模型说明](docs/model-licenses/README.md)。Actions 按清单内容缓存权重，每次验证所有文件的大小和 SHA-256。首次运行或缓存过期时从上游下载，清单变更时复用仍匹配的文件。验证失败会中止发布。打包只取清单指定的文件，不包含个人配置、素材或分析缓存。
-
-### 本地生成程序 ZIP 和离线分卷
-
-在装有 .NET 10 SDK、Visual Studio C++ 桌面开发工具链、Windows SDK 和 PowerShell 7.2+ 的 Windows x64 环境执行以下命令。每次在 `dist/releases/` 下单独生成一个目录，终端会输出 ZIP 路径和校验值。
-
-```powershell
-pwsh -File ./scripts/New-FullRelease.ps1
-```
-
-需要离线分卷时安装 7-Zip，将下方的 `$zip` 设为上一步输出的程序 ZIP 路径。输出目录应使用新目录。
-
-```powershell
-$zip = (Get-ChildItem ./dist/releases/*/ASCliper-full-win-x64-native.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-./scripts/Get-OfflineModels.ps1 -CacheDirectory .model-cache
-./scripts/New-OfflineVolumes.ps1 -ProgramZip $zip -ProgramSha256 (Get-FileHash $zip).Hash -CacheDirectory .model-cache -OutputDirectory "./dist/offline-$(Get-Date -Format yyyyMMdd-HHmmss)" -SevenZip "$env:ProgramFiles/7-Zip/7z.exe"
-```
+本地生成程序 ZIP 需安装 .NET 10 SDK、Visual Studio C++ 桌面开发工具链、Windows SDK 和 PowerShell 7.2+。运行 `pwsh -File ./scripts/New-FullRelease.ps1`，输出位于 `dist/releases/`。
 
 ### 其他打包选项
 

@@ -2655,6 +2655,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _updateLifetime.Cancel();
         FlushSelection();
         _selectionWrite.GetAwaiter().GetResult();
         StopElapsedClock();

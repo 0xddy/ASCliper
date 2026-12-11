@@ -5,18 +5,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: full-windows-release
   cancel-in-progress: false
 
 jobs:
-  build:
+  release:
     runs-on: windows-2025
     timeout-minutes: 60
-    outputs:
-      program-sha256: ${{ steps.build.outputs.sha256 }}
     defaults:
       run:
         shell: pwsh
@@ -36,89 +34,29 @@ jobs:
 
       - name: Test, publish Native AOT and verify Full ZIP
         id: build
-        run: ./scripts/New-FullRelease.ps1 -OutputDirectory "$env:RUNNER_TEMP\full"
+        run: ./scripts/New-FullRelease.ps1 -OutputDirectory "$env:RUNNER_TEMP\full" -ReleaseTag "full-$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
 
-      - name: Stage the checked Windows binaries for offline packaging
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-full
-          path: ${{ steps.build.outputs.zip }}
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
-
-  release:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: write
-    env:
-      MODEL_CACHE_KEY: ascliper-default-v1-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Restore pinned model cache
-        id: models
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .model-cache
-          key: ${{ env.MODEL_CACHE_KEY }}${{ hashFiles('scripts/offline-models.json') }}
-          restore-keys: ${{ env.MODEL_CACHE_KEY }}
-
-      - name: Verify every weight and download missing or corrupt files
-        shell: pwsh
-        run: ./scripts/Get-OfflineModels.ps1 -CacheDirectory .model-cache
-
-      - name: Cache verified weights for later releases
-        if: steps.models.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .model-cache
-          key: ${{ steps.models.outputs.cache-primary-key }}
-
-      - name: Download the Windows build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: windows-full
-          path: ${{ runner.temp }}/program
-
-      - name: Make and test 1900 MiB offline volumes
-        shell: pwsh
-        env:
-          PROGRAM_SHA256: ${{ needs.build.outputs.program-sha256 }}
-        run: |
-          $tool = (Get-Command 7zz,7z -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-          if (!$tool) { throw '7-Zip is unavailable on the runner.' }
-          ./scripts/New-OfflineVolumes.ps1 -ProgramZip "$env:RUNNER_TEMP/program/ASCliper-full-win-x64-native.zip" -ProgramSha256 $env:PROGRAM_SHA256 -CacheDirectory .model-cache -OutputDirectory "$env:RUNNER_TEMP/offline" -SevenZip $tool
-
-      - name: Publish the tested volumes
-        shell: bash
+      - name: Upload the ZIP and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          FULL_ZIP: ${{ steps.build.outputs.zip }}
+          FULL_SHA256: ${{ steps.build.outputs.sha256 }}
         run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/offline"
-          tag="full-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-          parts=(ASCliper-Full.7z.[0-9][0-9][0-9])
-          sha256sum --check SHA256SUMS
-          {
-            echo "Windows x64 Full · Native AOT · FFmpeg 7.1.1 Shared"
-            echo
-            echo "下载全部 ${#parts[@]} 个分卷，放在同一目录。用 7-Zip 解压 ASCliper-Full.7z.001，运行 ASCliper/ASCliper.App.exe。"
-            echo "内置 Whisper large-v3、Silero VAD、AST AudioSet 和 CLAP，默认分析无需联网下载模型。"
-            echo "CUDA 加速另需兼容的驱动、CUDA 12 和 cuDNN 9。可选的 Whisper Turbo 与 Qwen 模型需另行下载。"
-            echo
-            echo "Commit: $GITHUB_SHA"
-            echo
-            echo '### SHA-256'
-            echo '```text'
-            cat SHA256SUMS
-            echo '```'
-          } > release-notes.md
-          gh release create "$tag" "${parts[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "ASCliper Full Offline Windows x64 · $tag" --notes-file release-notes.md --latest
-          echo "[$tag]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag) · ${#parts[@]} volumes" >> "$GITHUB_STEP_SUMMARY"
-          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+          $ErrorActionPreference = 'Stop'
+          $tag = "full-$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          $notes = @(
+            "Windows x64 Full · Native AOT · FFmpeg 7.1.1 Shared"
+            ""
+            "解压后启动 ASCliper.App.exe。包含 App、Worker、CLI 及 CUDA 12、DirectML、Vulkan、CPU 后端。"
+            "模型请在应用内下载或导入。CUDA 加速需要兼容的驱动、CUDA 12 和 cuDNN 9 环境。"
+            "设置 → 软件更新支持自动检查、下载校验和重启升级。首次从旧版迁移，请关闭旧版后将 ZIP 解压到原程序目录。"
+            ""
+            "Commit: $env:GITHUB_SHA"
+            "SHA-256: $env:FULL_SHA256"
+          )
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          $notes | Set-Content -LiteralPath $notesFile -Encoding utf8
+          gh release create $tag $env:FULL_ZIP --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "ASCliper Full Windows x64 · $tag" --notes-file $notesFile --latest
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release upload failed.' }
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          "[$tag]($url) · SHA-256 $env:FULL_SHA256" >> $env:GITHUB_STEP_SUMMARY
